@@ -1,7 +1,7 @@
 /* 칼로스리그 결승 배틀 엔진 — 6vs6, 교체, 가방, 메가진화, 유대변화 */
 const G = window.GAME;
 const $ = s => document.querySelector(s);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = ms => new Promise(r => setTimeout(r, ms / (window.SPEED || 1)));
 const rnd = Math.random;
 const POKEAPI = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
 
@@ -45,7 +45,7 @@ const freshStages = () => ({ atk:0, def:0, spa:0, spd:0, spe:0, acc:0, eva:0 });
 function makeMon(key) {
   const d = G.pokemon[key], st = calcStats(d.base);
   return { key, data:d, form:null, name:d.name, types:[...d.types], dex:d.dex, stats:st, maxHp:st.hp, hp:st.hp,
-           status:null, fainted:false, stages:freshStages(), recharge:false, flinch:false,
+           status:null, fainted:false, stages:freshStages(), recharge:false, flinch:false, confused:0, protect:false, protectChain:0, taken:0,
            slots:d.moves.map(id => ({ id, pp:G.moves[id].pp })) };
 }
 function applyForm(m, fk) {
@@ -57,7 +57,7 @@ function makeSide(tk, ai) {
   return { key:tk, t, ai, team:t.team.map(makeMon), active:0, bag:{ ...G.bag }, megaUsed:false };
 }
 
-const S = { sides:[], busy:true, over:false, megaOn:false, koBy:null };
+const S = { sides:[], busy:true, over:false, megaOn:false, koBy:null, weather:null, showAllHp:false };
 const P = () => S.sides[0], E = () => S.sides[1];
 const act = s => s.team[s.active];
 const foe = s => s === P() ? E() : P();
@@ -93,7 +93,8 @@ function damage(att, def, m, crit, avg) {
   const stab = att.types.includes(m.type) ? 1.5 : 1;
   const base = Math.floor(Math.floor(22 * power(att, def, m) * A / D) / 50) + 2;
   const r = avg ? .925 : .85 + rnd() * .15;
-  return { dmg: e === 0 ? 0 : Math.max(1, Math.floor(base * stab * e * (crit ? 1.5 : 1) * r)), e };
+  const w = S.weather && S.weather.type === 'rain' ? (m.type === 'water' ? 1.5 : m.type === 'fire' ? .5 : 1) : 1;
+  return { dmg: e === 0 ? 0 : Math.max(1, Math.floor(base * stab * e * w * (crit ? 1.5 : 1) * r)), e };
 }
 const critChance = c => [1 / 24, 1 / 8, 1 / 2, 1][Math.min(3, c || 0)];
 function hitCount(m) {
@@ -122,7 +123,7 @@ function renderBox(s) {
   box.innerHTML = `<div class="row"><span>${m.name}${stName ? `<span class="badge ${m.status}">${stName}</span>` : ''}</span><span>Lv${G.level}</span></div>
     <div class="hpbar"><div class="hpfill" style="width:${p}%;background:${hpColor(p)}"></div></div>
     <div class="row"><span class="balls">${balls}</span><span class="tname">${s.t.name}</span></div>
-    <div class="hpnum">${s === P() ? `<span class="n">${Math.ceil(m.hp)}/${m.maxHp}</span> ` : ''}<span class="stg">${st}</span></div>`;
+    <div class="hpnum">${s === P() || S.showAllHp ? `<span class="n">${Math.ceil(m.hp)}/${m.maxHp}</span> ` : ''}<span class="stg">${st}</span></div>`;
 }
 const renderAll = () => { renderBox(P()); renderBox(E()); };
 async function animHp(s, from) {
@@ -185,6 +186,18 @@ async function doMove(s, a) {
   const me = act(s), ts = foe(s), tg = act(ts);
   if (me.recharge) { me.recharge = false; await say(`${me.name}은(는) 공격의 반동으로 움직일 수 없다!`); return; }
   if (me.flinch) { await say(`${me.name}은(는) 풀이 죽어 움직일 수 없다!`); return; }
+  if (me.confused > 0) {
+    me.confused--;
+    if (!me.confused) await say(`${me.name}의 혼란이 풀렸다!`);
+    else {
+      await say(`${me.name}은(는) 혼란에 빠져 있다!`, 300);
+      if (rnd() < 1 / 3) {
+        const d = Math.max(1, Math.floor((Math.floor(22 * 40 * stat(me, 'atk') / stat(me, 'def')) / 50 + 2) * (.85 + rnd() * .15)));
+        const from = me.hp; me.hp = Math.max(0, me.hp - d);
+        await Promise.all([shake(s), animHp(s, from)]); await say('영문도 모른 채 자신을 공격했다!'); return;
+      }
+    }
+  }
   if (me.status === 'frz') {
     if (rnd() < .2) { me.status = null; renderBox(s); await say(`${me.name}의 얼음이 녹았다!`); }
     else { await say(`${me.name}은(는) 얼어 버려서 움직일 수 없다!`); return; }
@@ -195,7 +208,24 @@ async function doMove(s, a) {
   if (a.slot.pp !== Infinity) a.slot.pp--;
   await say(`${me.name}의 ${m.name}!`, 250); beep(330, .1);
 
-  if (m.cat === 'status') { await applyFx(s, m, 0); return; }
+  if (m.cat === 'status' && m.target !== 'foe') { await applyFx(s, m, 0); return; }
+  if (tg.protect) { await say(`${tg.name}은(는) 공격으로부터 몸을 지켰다!`); return; }
+  if (m.cat === 'status') {
+    if (m.acc != null && rnd() * 100 >= m.acc) { await say(`${tg.name}에게는 맞지 않았다!`); return; }
+    await applyFx(s, m, 0, true); return;
+  }
+  if (m.ohko) {
+    if (rnd() * 100 >= m.acc) { await say(`${tg.name}에게는 맞지 않았다!`); return; }
+    await lunge(s); const from = tg.hp; tg.hp = 0; burst(ts, '#fff', 20); arenaShake();
+    await Promise.all([shake(ts, true), animHp(ts, from)]); await say('일격필살!'); S.koBy = me; return;
+  }
+  if (m.bide) {
+    if (!me.taken) { await say('그러나 실패했다!'); return; }
+    await say(`${me.name}의 참았던 힘이 풀려났다!`, 300);
+    await lunge(s); const d = me.taken * 2; me.taken = 0; const from = tg.hp; tg.hp = Math.max(0, tg.hp - d);
+    burst(ts, '#fff', 16); floatTxt(ts, `-${from - tg.hp}`); await Promise.all([shake(ts, true), animHp(ts, from)]);
+    if (tg.hp <= 0) S.koBy = me; return;
+  }
   if (tg.hp <= 0) { await say('그러나 상대가 없다!'); return; }
 
   if (m.acc != null && rnd() * 100 >= m.acc * stgAcc(me.stages.acc - tg.stages.eva)) {
@@ -213,7 +243,7 @@ async function doMove(s, a) {
   for (let i = 0; i < n && tg.hp > 0; i++) {
     const crit = rnd() < critChance(m.crit);
     const r = damage(me, tg, m, crit); e = r.e;
-    const from = tg.hp; tg.hp = Math.max(0, tg.hp - r.dmg); total += from - tg.hp; hits++;
+    const from = tg.hp; tg.hp = Math.max(0, tg.hp - r.dmg); total += from - tg.hp; tg.taken += from - tg.hp; hits++;
     burst(ts, G.types[m.type].color); floatTxt(ts, `-${r.dmg}`, crit ? 'crit' : '');
     beep(e > 1 ? 150 : 220, .15, 'sawtooth', .08); if (crit) arenaShake();
     await Promise.all([shake(ts, crit || e > 1), animHp(ts, from)]);
@@ -226,10 +256,21 @@ async function doMove(s, a) {
   await applyFx(s, m, total);
 }
 
-async function applyFx(s, m, dealt) {
+async function applyFx(s, m, dealt, direct) {
   const me = act(s), ts = foe(s), tg = act(ts);
   for (const f of m.fx || []) {
     if (f.ch != null && rnd() >= f.ch) continue;
+    if (f.k === 'protect') {
+      if (rnd() < 1 / Math.pow(3, me.protectChain)) { me.protect = true; me.protectChain++; await say(`${me.name}은(는) 방어 태세에 들어갔다!`); }
+      else { me.protectChain = 0; await say('그러나 실패했다!'); }
+      continue;
+    }
+    if (f.k === 'confuse') {
+      if (tg.confused) { await say(`${tg.name}은(는) 이미 혼란 상태다!`); continue; }
+      tg.confused = 2 + Math.floor(rnd() * 4); await say(`${tg.name}은(는) 혼란에 빠졌다!`); continue;
+    }
+    if (f.k === 'weather') { await setWeather(f.w); continue; }
+    if (f.k === 'status' && direct && (tg.status || tg.types.includes({ brn:'fire', par:'electric', frz:'ice' }[f.s]))) { await say('그러나 실패했다!'); continue; }
     if (f.k === 'status' && tg.hp > 0 && !tg.status) {
       const immune = { brn:'fire', par:'electric', frz:'ice' }[f.s];
       if (tg.types.includes(immune)) continue;
@@ -257,13 +298,26 @@ async function applyFx(s, m, dealt) {
   }
 }
 
+const WEATHER = { rain:{ start:'비가 내리기 시작했다!', end:'비가 그쳤다!' }, sand:{ start:'모래바람이 불기 시작했다!', end:'모래바람이 가라앉았다!' } };
+function drawWeather() {
+  const a = $('#arena'); a.classList.toggle('rain', S.weather?.type === 'rain'); a.classList.toggle('sand', S.weather?.type === 'sand');
+}
+async function setWeather(type, turns = 5) {
+  S.weather = type ? { type, turns } : null; drawWeather();
+  if (type) await say(WEATHER[type].start);
+}
+async function onEntry(s) {
+  const m = act(s);
+  if (m.data.ability === 'sandstream' && S.weather?.type !== 'sand') { await say(`${m.name}의 모래날림!`, 250); await setWeather('sand'); }
+}
 async function doSwitch(s, idx) {
   const old = act(s);
   if (old.hp > 0) { await say(s.ai ? `${s.t.name}은(는) ${old.name}을(를) 불러들였다!` : `${old.name}, 돌아와!`, 300); await withdraw(s); }
-  Object.assign(old, { stages:freshStages(), flinch:false, recharge:false });
+  Object.assign(old, { stages:freshStages(), flinch:false, recharge:false, confused:0, protect:false, protectChain:0, taken:0 });
   s.active = idx; showSprite(s); renderBox(s);
   beep(660, .08); await sendOut(s);
   await say(s.ai ? `${s.t.name}은(는) ${act(s).name}을(를) 내보냈다!` : `가랏! ${act(s).name}!`, 400);
+  await onEntry(s);
 }
 
 async function megaEvolve(s) {
@@ -341,7 +395,18 @@ async function runTurn(pa) {
       floatTxt(s, `-${from - m.hp}`); await Promise.all([shake(s), animHp(s, from)]);
       await say(`${m.name}은(는) 화상 데미지를 입었다!`, 300);
     }
-    m.flinch = false;
+    m.flinch = false; m.protect = false;
+  }
+  for (const x of acts) if (!(x.a.slot && mv(act(x.s), x.a.slot.id).fx?.some(f => f.k === 'protect'))) act(x.s).protectChain = 0;
+  if (S.weather) {
+    if (S.weather.type === 'sand') for (const s of S.sides) {
+      const m = act(s);
+      if (m.hp > 0 && !m.types.some(t => ['rock', 'ground', 'steel'].includes(t))) {
+        const from = m.hp; m.hp = Math.max(0, m.hp - Math.max(1, Math.floor(m.maxHp / 16)));
+        await Promise.all([shake(s), animHp(s, from)]); await say(`모래바람이 ${m.name}을(를) 덮쳤다!`, 300);
+      }
+    }
+    if (--S.weather.turns <= 0) { const t = S.weather.type; await setWeather(null); await say(WEATHER[t].end); }
   }
   if (await processFaints()) return;
   await replaceFainted();
@@ -369,7 +434,15 @@ function aiAction() {
   for (const sl of usable) {
     const m = mv(me, sl.id); let sc;
     if (m.cat === 'status') {
-      const f = m.fx[0]; sc = me.hp / me.maxHp > .6 && me.stages[f.stat] < 2 ? 45 : 0;
+      const f = m.fx[0];
+      if (f.k === 'stat') sc = me.hp / me.maxHp > .6 && me.stages[f.stat] < 2 ? 45 : 0;
+      else if (f.k === 'protect') sc = me.protectChain ? 0 : 15;
+      else if (f.k === 'confuse') sc = tg.confused ? 0 : 30;
+      else if (f.k === 'weather') sc = S.weather?.type === f.w ? 0 : 35;
+      else if (f.k === 'status') sc = tg.status || tg.types.includes('electric') ? 0 : 40;
+      else sc = 10;
+    } else if (m.ohko) { sc = tg.hp * .3;
+    } else if (m.bide) { sc = me.taken * 2 >= tg.hp ? 1500 : me.taken * 2;
     } else {
       sc = expDmg(me, tg, m);
       if (sc >= tg.hp) sc = 1000 + (m.prio || 0) * 50 + (m.acc ?? 100);
@@ -471,7 +544,7 @@ async function startBattle(playerKey) {
   if (AC && AC.resume) AC.resume(); beep(520, .1);
   const enemyKey = playerKey === 'ash' ? 'alain' : 'ash';
   S.sides = [makeSide(playerKey, false), makeSide(enemyKey, true)];
-  Object.assign(S, { over:false, busy:true, megaOn:false, koBy:null });
+  Object.assign(S, { over:false, busy:true, megaOn:false, koBy:null, weather:null, showAllHp:false }); drawWeather(); setField('rock');
   $('#overlay').classList.add('hide');
   $('#msg').textContent = ''; hideMenu();
   sprEl(P()).style.opacity = 0; sprEl(E()).style.opacity = 0;
@@ -482,21 +555,24 @@ async function startBattle(playerKey) {
   await say(`${E().t.name}은(는) ${act(E()).name}을(를) 내보냈다!`, 400);
   showSprite(P()); renderBox(P()); await sendOut(P());
   await say(`가랏! ${act(P()).name}!`, 400);
+  await onEntry(E()); await onEntry(P());
   S.busy = false; showMain();
 }
 async function endBattle(winner) {
   S.over = true; hideMenu();
   await say(`${winner.t.name}의 승리!`, 900);
   $('#vs').style.display = 'none'; $('#title').style.display = 'none';
-  $('#result').style.display = 'flex';
+  $('#result').style.display = 'flex'; $('#replayBtn').style.display = 'none';
   const b = $('#banner'); b.textContent = `${winner.t.en} WINS!`; b.style.background = winner.t.color;
   $('#overlay').classList.remove('hide');
 }
 $('#again').onclick = () => {
-  $('#result').style.display = 'none'; $('#vs').style.display = 'flex'; $('#title').style.display = 'block';
+  $('#result').style.display = 'none'; $('#vs').style.display = 'flex'; $('#title').style.display = 'block'; $('#replayBtn').style.display = 'block';
 };
 for (const k of ['ash', 'alain']) {
   const box = $('#ic-' + k);
   for (const pk of G.trainers[k].team) { const img = document.createElement('img'); setSprite(img, makeMon(pk), false); box.appendChild(img); }
 }
 document.querySelectorAll('.half button').forEach(b => b.onclick = () => startBattle(b.dataset.side));
+
+function setField(f) { const a = $('#arena'); a.classList.remove('field-rock', 'field-grass'); a.classList.add('field-' + f); }

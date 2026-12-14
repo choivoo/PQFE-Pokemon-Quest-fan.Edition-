@@ -75,24 +75,38 @@ window.GAME = {
     dragonclaw:{name:'드래곤크루',type:'dragon',cat:'phys',power:80,acc:100,pp:15},
     flamethrower:{name:'화염방사',type:'fire',cat:'spec',power:90,acc:100,pp:15,fx:[{k:'status',s:'brn',ch:.1}]},
     flareblitz:{name:'플레어드라이브',type:'fire',cat:'phys',power:120,acc:100,pp:15,fx:[{k:'recoil',r:1/3},{k:'status',s:'brn',ch:.1}]},
+    darkpulse:{name:'악의파동',type:'dark',cat:'spec',power:80,acc:100,pp:15,fx:[{k:'flinch',ch:.2}]},
+    supersonic:{name:'초음파',type:'normal',cat:'status',target:'foe',acc:55,pp:20,fx:[{k:'confuse'}]},
+    protect:{name:'방어',type:'normal',cat:'status',acc:null,pp:10,prio:4,fx:[{k:'protect'}]},
+    icebeam:{name:'냉동빔',type:'ice',cat:'spec',power:90,acc:100,pp:10,fx:[{k:'status',s:'frz',ch:.1}]},
+    raindance:{name:'비바라기',type:'water',cat:'status',acc:null,pp:5,fx:[{k:'weather',w:'rain'}]},
+    bide:{name:'참기',type:'normal',cat:'phys',power:1,acc:null,pp:10,prio:1,bide:true},
+    guillotine:{name:'가위자르기',type:'normal',cat:'phys',power:1,acc:30,pp:5,ohko:true},
+    focusblast:{name:'기합구슬',type:'fighting',cat:'spec',power:120,acc:70,pp:5,fx:[{k:'stat',who:'foe',stat:'spd',n:-1,ch:.1}]},
+    thunderwave:{name:'전기자석파',type:'electric',cat:'status',target:'foe',acc:90,pp:20,fx:[{k:'status',s:'par'}]},
+    thunderpunch:{name:'번개펀치',type:'electric',cat:'phys',power:75,acc:100,pp:15,fx:[{k:'status',s:'par',ch:.1}]},
+    razorwind:{name:'칼바람',type:'normal',cat:'spec',power:80,acc:100,pp:10,crit:1},
+    wingattack:{name:'날개치기',type:'flying',cat:'phys',power:60,acc:100,pp:35},
+    skyattack:{name:'불새',type:'flying',cat:'phys',power:140,acc:90,pp:5,crit:1,fx:[{k:'flinch',ch:.3}]},
+    rockslide:{name:'스톤샤워',type:'rock',cat:'phys',power:75,acc:90,pp:10,fx:[{k:'flinch',ch:.3}]},
     struggle:{name:'발버둥',type:'normal',cat:'phys',power:50,acc:null,pp:1,fx:[{k:'recoil',r:.25}]}
   },
 
   // base: [HP, 공격, 방어, 특공, 특방, 스피드]  dex: PokeAPI 스프라이트 번호
   pokemon: {
-    pikachu:{name:'피카츄',dex:25,types:['electric'],base:[35,55,40,50,50,90],item:'lightball',moves:['thunderbolt','irontail','electroball','quickattack']},
-    noivern:{name:'음번',dex:715,types:['flying','dragon'],base:[85,70,80,97,80,123],moves:['boomburst','dragonpulse','airslash','leechlife']},
+    pikachu:{name:'피카츄',dex:25,types:['electric'],base:[35,55,40,50,50,90],item:'lightball',moves:['electroball','thunderbolt','irontail','quickattack']},
+    noivern:{name:'음번',dex:715,types:['flying','dragon'],base:[85,70,80,97,80,123],moves:['dragonclaw','boomburst','supersonic','airslash']},
     hawlucha:{name:'루차불',dex:701,types:['fighting','flying'],base:[78,92,75,74,63,118],moves:['highjumpkick','flyingpress','xscissor','karatechop']},
-    talonflame:{name:'파이어로',dex:663,types:['fire','flying'],base:[78,81,71,74,69,126],moves:['bravebird','flamecharge','steelwing','aerialace']},
-    goodra:{name:'미끄래곤',dex:706,types:['dragon'],base:[90,100,70,110,150,80],moves:['dragonpulse','aquatail','thunderbolt','dracometeor']},
+    talonflame:{name:'파이어로',dex:663,types:['fire','flying'],base:[78,81,71,74,69,126],moves:['razorwind','flamecharge','steelwing','bravebird']},
+    goodra:{name:'미끄래곤',dex:706,types:['dragon'],base:[90,100,70,110,150,80],moves:['raindance','icebeam','bide','dragonpulse']},
     greninja:{name:'개굴닌자',dex:658,types:['water','dark'],base:[72,95,67,103,71,122],moves:['watershuriken','aerialace','cut','doubleteam'],battleBond:'greninja-ash',ace:true},
 
-    tyranitar:{name:'마기라스',dex:248,types:['rock','dark'],base:[100,134,110,95,100,61],moves:['stoneedge','crunch','earthquake','hyperbeam']},
-    weavile:{name:'포푸니라',dex:461,types:['dark','ice'],base:[70,120,65,45,85,125],moves:['nightslash','iceshard','icepunch','metalclaw']},
-    bisharp:{name:'절각참',dex:625,types:['dark','steel'],base:[65,125,100,60,70,70],moves:['ironhead','nightslash','xscissor','swordsdance']},
-    unfezant:{name:'켄호로우',dex:521,types:['normal','flying'],base:[80,115,80,65,55,93],moves:['bravebird','quickattack','steelwing','airslash']},
-    metagross:{name:'메타그로스',dex:376,types:['steel','psychic'],base:[80,135,130,95,90,70],moves:['meteormash','psychic','hammerarm','agility']},
-    charizard:{name:'리자몽',dex:6,types:['fire','flying'],base:[78,84,78,109,85,100],moves:['blastburn','dragonclaw','flamethrower','flareblitz'],mega:'charizard-megax',ace:true}
+    tyranitar:{name:'마기라스',dex:248,types:['rock','dark'],base:[100,134,110,95,100,61],moves:['earthquake','darkpulse','stoneedge','crunch'],ability:'sandstream'},
+    weavile:{name:'포푸니라',dex:461,types:['dark','ice'],base:[70,120,65,45,85,125],moves:['nightslash','icebeam','protect','doubleteam']},
+    bisharp:{name:'절각참',dex:625,types:['dark','steel'],base:[65,125,100,60,70,70],moves:['focusblast','ironhead','thunderwave','guillotine']},
+    unfezant:{name:'켄호로우',dex:521,types:['normal','flying'],base:[80,115,80,65,55,93],moves:['wingattack','steelwing','skyattack','airslash']},
+    metagross:{name:'메타그로스',dex:376,types:['steel','psychic'],base:[80,135,130,95,90,70],moves:['agility','metalclaw','rockslide','meteormash']},
+    charizard:{name:'리자몽',dex:6,types:['fire','flying'],base:[78,84,78,109,85,100],moves:['thunderpunch','flamethrower','dragonclaw','blastburn'],mega:'charizard-megax',ace:true}
   },
 
   // 폼 체인지 (HP 종족값은 원래 폼과 동일)

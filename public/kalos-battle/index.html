@@ -22,6 +22,32 @@
                    border:4px solid rgba(255,255,255,.75); border-radius:50%; }
   #crowd { position:absolute; left:0; right:0; top:0; height:10%; z-index:1;
            background:repeating-linear-gradient(90deg,#3b3f5c 0 6px,#e0b040 6px 9px,#3b3f5c 9px 14px,#c04848 14px 17px,#3b3f5c 17px 22px,#4888c8 22px 25px); }
+  #arena.field-rock { background:
+      radial-gradient(circle at 20% 70%, rgba(90,60,30,.25) 0 6px, transparent 7px),
+      radial-gradient(circle at 70% 30%, rgba(90,60,30,.25) 0 5px, transparent 6px),
+      linear-gradient(170deg, #c9a46a, #b48a52 60%, #a57c47); background-size:60px 60px, 80px 80px, 100% 100%; }
+  #arena.field-rock #river { display:block; }
+  #arena.field-grass { background:
+      radial-gradient(circle at 30% 40%, #3f7f35 0 8px, transparent 9px),
+      radial-gradient(circle at 75% 65%, #3f7f35 0 7px, transparent 8px),
+      linear-gradient(#5fae4c, #4f9a3f); background-size:90px 90px, 110px 110px, 100% 100%; }
+  #river { display:none; position:absolute; left:46%; top:10%; width:5%; height:90%; z-index:1;
+           background:linear-gradient(90deg,#6ec6ff,#2f8fe0,#6ec6ff); border-radius:40%; transform:skewX(-12deg); opacity:.85; }
+  #wx { position:absolute; inset:0; z-index:7; pointer-events:none; display:none; }
+  #arena.rain #wx { display:block; background:repeating-linear-gradient(105deg, rgba(180,210,255,.45) 0 2px, transparent 2px 14px); animation:rain .35s linear infinite; }
+  #arena.sand #wx { display:block; background:repeating-linear-gradient(10deg, rgba(220,180,110,.35) 0 3px, transparent 3px 18px); animation:sand .5s linear infinite; }
+  @keyframes rain { from{background-position:0 0} to{background-position:-20px 60px} }
+  @keyframes sand { from{background-position:0 0} to{background-position:120px 10px} }
+  #cutin { position:absolute; left:0; right:0; top:32%; height:30%; z-index:20; display:none; align-items:center; justify-content:center; gap:16px;
+           color:#fff; font-size:28px; text-shadow:3px 3px 0 #000; text-align:center; }
+  #cutin.show { display:flex; animation:slideIn .3s ease-out; }
+  #cutin img { height:100%; image-rendering:pixelated; }
+  #cutin small { display:block; font-size:14px; opacity:.8; }
+  @keyframes slideIn { from{transform:translateX(-100%)} to{transform:translateX(0)} }
+  #speed { position:absolute; right:6px; bottom:6px; z-index:21; display:none; font:inherit; font-size:12px; padding:4px 8px;
+           border:2px solid var(--ink); border-radius:6px; background:#ffd23f; cursor:pointer; }
+  #replayBtn { font:inherit; font-size:16px; padding:10px; border:0; background:#ffd23f; color:var(--ink); cursor:pointer; }
+  #replayBtn:hover { background:#fff; }
   .shadow { position:absolute; width:26%; height:7%; background:rgba(0,0,0,.25); border-radius:50%; z-index:1; }
   #sh-enemy { right:12%; top:43%; } #sh-player { left:9%; top:90%; }
   .sprite { position:absolute; z-index:2; display:flex; justify-content:center; align-items:flex-end; }
@@ -96,7 +122,8 @@
 </head>
 <body>
 <div id="game">
-  <div id="arena">
+  <div id="arena" class="field-grass">
+    <div id="river"></div>
     <div id="crowd"></div>
     <div class="shadow" id="sh-enemy"></div>
     <div class="shadow" id="sh-player"></div>
@@ -104,6 +131,9 @@
     <div class="sprite" id="spr-player"><img alt=""></div>
     <div class="hpbox" id="box-enemy"></div>
     <div class="hpbox" id="box-player"></div>
+    <div id="wx"></div>
+    <div id="cutin"></div>
+    <button id="speed">▶ x1</button>
   </div>
   <div id="ui"><div id="msg"></div><div id="menu"></div></div>
 
@@ -116,11 +146,13 @@
       <div class="half alain"><h2>ALAIN</h2><div class="icons" id="ic-alain"></div><button data-side="alain">알랭으로 플레이</button></div>
       <div id="vsmark">VS</div>
     </div>
+    <button id="replayBtn">▶ 애니메이션 재현 (자동 재생)</button>
     <div id="result"><div id="banner"></div><button id="again">다시 하기</button></div>
     <div class="credit">Fan-made, 개인 감상용 · Pokémon © Nintendo / Creatures / GAME FREAK · Sprites: PokeAPI</div>
   </div>
 </div>
 <script src="data.js"></script>
 <script src="engine.js"></script>
+<script src="replay.js"></script>
 </body>
 </html>
