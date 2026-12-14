@@ -42,15 +42,37 @@ function drawField(kind) {
   const cx = F.cx / 2, cy = F.cy / 2, rx = F.rx / 2, ry = F.ry / 2;
   const inE = (x, y, ax, ay) => ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 <= 1;
   c.fillStyle = '#20263a'; c.fillRect(0, 0, 600, 380);
-  // 관중석
-  const crowd = ['#e8c070', '#d85050', '#5080d0', '#f0f0f0', '#70c070', '#c070c0', '#f09040', '#303848'];
-  for (let y = 0; y < 380; y += 3) for (let x = 0; x < 600; x += 3) {
-    if (inE(x, y, rx + 24, ry + 24)) continue;
-    c.fillStyle = r() < .72 ? crowd[Math.floor(r() * crowd.length)] : '#2a3048';
-    c.fillRect(x, y, 2, 2);
-    if (r() < .5) { c.fillStyle = '#f2c9a0'; c.fillRect(x, y - 1, 2, 1); }
+  // 관중석: 계단식 좌석 줄마다 사람 도트(머리+몸)를 앉히고, 지우(빨강)/알랭(파랑) 응원 구역과 깃발·조명탑
+  const shirt = ['#e8c070', '#d85050', '#5080d0', '#f0f0f0', '#70c070', '#c070c0', '#f09040', '#3a4560', '#f0e060'];
+  const skin = ['#f2c9a0', '#e0a878', '#c08858', '#f8dcc0'];
+  const hair = ['#3a2a20', '#202020', '#8a5a30', '#e0c060', '#b04030', '#606878'];
+  for (let k = 0; k < 9; k++) {
+    const ax = rx + 30 + k * 16, ay = ry + 28 + k * 13;
+    c.fillStyle = k % 2 ? '#3a4058' : '#323850'; c.beginPath(); c.ellipse(cx, cy, ax + 16, ay + 13, 0, 0, 7); c.ellipse(cx, cy, ax, ay, 0, 0, 7); c.fill('evenodd');
+    const n = Math.floor((ax + ay) * 1.6);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + r() * .01, px = cx + Math.cos(a) * (ax + 7), py = cy + Math.sin(a) * (ay + 6);
+      if (px < -4 || px > 604 || py < -4 || py > 384 || r() < .12) continue;
+      const side = Math.cos(a) < -.25 ? 0 : Math.cos(a) > .25 ? 1 : -1;
+      let sc = shirt[Math.floor(r() * shirt.length)]; if (side >= 0 && r() < .45) sc = side ? '#3a7ad8' : '#d8322a';
+      c.fillStyle = sc; c.fillRect(px - 1.5, py, 3, 3);
+      c.fillStyle = skin[Math.floor(r() * skin.length)]; c.fillRect(px - 1, py - 2, 2, 2);
+      c.fillStyle = hair[Math.floor(r() * hair.length)]; c.fillRect(px - 1, py - 3, 2, 1);
+    }
   }
-  for (let k = 0; k < 4; k++) { c.fillStyle = 'rgba(20,24,40,.55)'; c.beginPath(); c.ellipse(cx, cy, rx + 24 + k * 34, ry + 24 + k * 30, 0, 0, 7); c.lineWidth = 3; c.strokeStyle = 'rgba(20,24,40,.6)'; c.stroke(); }
+  // 응원 깃발
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * Math.PI * 2 + .2, px = cx + Math.cos(a) * (rx + 70), py = cy + Math.sin(a) * (ry + 58);
+    c.fillStyle = '#ddd'; c.fillRect(px, py - 8, 1, 9); c.fillStyle = Math.cos(a) < 0 ? '#d8322a' : '#3a7ad8'; c.fillRect(px + 1, py - 8, 6, 4);
+  }
+  // 조명탑
+  for (const [px, py] of [[24, 24], [576, 24], [24, 356], [576, 356]]) {
+    c.fillStyle = '#596480'; c.fillRect(px - 2, py - 2, 4, 14); c.fillStyle = '#20263a'; c.fillRect(px - 9, py - 8, 18, 8);
+    c.fillStyle = '#fff8d0'; for (let j = 0; j < 4; j++) c.fillRect(px - 8 + j * 4, py - 7, 3, 3);
+  }
+  // 전광판
+  c.fillStyle = '#141a2c'; c.fillRect(cx - 50, 2, 100, 22); c.fillStyle = '#2a9ad8'; c.fillRect(cx - 48, 4, 47, 18); c.fillStyle = '#d8322a'; c.fillRect(cx + 1, 4, 47, 18);
+  c.fillStyle = '#fff'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText('ASH', cx - 25, 16); c.fillText('ALAIN', cx + 25, 16);
   // 벽·트랙
   const ring = (ax, ay, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(cx, cy, ax, ay, 0, 0, 7); c.fill(); };
   ring(rx + 24, ry + 24, '#46546f'); ring(rx + 19, ry + 19, '#2a9ad8'); ring(rx + 15, ry + 15, '#d8322a');
@@ -60,7 +82,13 @@ function drawField(kind) {
   for (const x of [cx - rx - 4, cx + rx + 4]) { c.fillStyle = '#5ab8e8'; c.fillRect(x - 16, cy - 10, 32, 20); c.fillStyle = '#e8eef8'; c.fillRect(x - 13, cy - 7, 26, 14); }
   // 필드
   c.save(); c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, 7); c.clip();
-  if (kind === 'rock') {
+  if (kind === 'grid') {   // 필드 전환 중: 바닥이 내려가며 드러나는 홀로그램 격자판
+    c.fillStyle = '#0c3a38'; c.fillRect(0, 0, 600, 380);
+    c.strokeStyle = '#1fa59a'; c.lineWidth = 1;
+    for (let x = 0; x <= 600; x += 6) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 380); c.stroke(); }
+    for (let y = 0; y <= 380; y += 6) { c.beginPath(); c.moveTo(0, y); c.lineTo(600, y); c.stroke(); }
+    c.fillStyle = 'rgba(80,255,220,.15)'; c.fillRect(0, 0, 600, 380);
+  } else if (kind === 'rock') {
     c.fillStyle = '#c9a66a'; c.fillRect(0, 0, 600, 380);
     for (let i = 0; i < 2600; i++) { c.fillStyle = r() < .5 ? '#b8935a' : '#d8b87e'; c.fillRect(r() * 600 | 0, r() * 380 | 0, 2, 2); }
     // 절벽 지층
@@ -94,6 +122,31 @@ function drawField(kind) {
   c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.beginPath(); c.ellipse(cx, cy, 34, 22, 0, 0, 7); c.stroke();
   c.restore();
   c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(cx, cy + 6, rx, ry, 0, 0, 7); c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,.25)'; c.stroke();
+}
+
+/* 필드 교체: 이전 바닥을 복사해 덮어두고, 새 바닥 위로 걷어내며 드러낸다 */
+async function fieldWipe(kind, ms, fade) {
+  const bg = $('#bg'), ov = document.createElement('canvas'); ov.width = 600; ov.height = 380; ov.getContext('2d').drawImage(bg, 0, 0);
+  ov.style.cssText = 'position:absolute;inset:0;width:1200px;height:760px;image-rendering:pixelated;z-index:0'; bg.after(ov);
+  drawField(kind);
+  await tween(ms, t => { if (fade) ov.style.opacity = 1 - t; else ov.style.clipPath = `inset(${t * 100}% 0 0 0)`; });
+  ov.remove();
+}
+/* 관중 카메라 플래시·환호 (배경 위 오버레이 캔버스) */
+let CHEER = 0;
+function cheer(ms = 1800) { CHEER = Math.max(CHEER, ms / 1000); }
+const crowdC = document.createElement('canvas'); crowdC.width = 600; crowdC.height = 380;
+crowdC.style.cssText = 'position:absolute;inset:0;width:1200px;height:760px;pointer-events:none;image-rendering:pixelated';
+$('#bg').after(crowdC);
+function crowdFrame(dt) {
+  const c = crowdC.getContext('2d'); c.clearRect(0, 0, 600, 380);
+  if (CHEER > 0) CHEER -= dt;
+  const n = CHEER > 0 ? 14 : 3;
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * 7, k = rnd(), px = F.cx / 2 + Math.cos(a) * (F.rx / 2 + 34 + k * 140), py = F.cy / 2 + Math.sin(a) * (F.ry / 2 + 30 + k * 115);
+    c.fillStyle = rnd() < .5 ? '#ffffff' : '#fff6b0'; c.fillRect(px, py, 2, 2);
+    if (CHEER > 0 && rnd() < .5) { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(px - 1, py - 1, 4, 4); }
+  }
 }
 
 /* ================= 월드 / 카메라 ================= */
@@ -173,7 +226,7 @@ function newTarget(m) {
   [m.tx, m.ty] = inField(x, y);
   m.retarget = .6 + rnd() * 1.2; m.spd = st.v0 + rnd() * (st.v1 - st.v0);
 }
-let lastT = performance.now(), clock = 0;
+let lastT = performance.now(), clock = 0, RIDE = false;
 function frame(now) {
   const dt = Math.min(.05, (now - lastT) / 1000) * (PAUSED ? 0 : window.SPEED); lastT = now;
   if (RUNNING) { clock += dt; const s = Math.floor(clock); $('#clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
@@ -193,7 +246,8 @@ function frame(now) {
     m.el.style.zIndex = 20 + Math.round(m.y / 10);
     m.body.style.transform = `translate(-50%,-100%) translateY(${-m.hover + bob}px) scaleX(${m.flip})` + (m.squash ? ` scale(${m.squash})` : '');
   }
-  camUpdate(dt);
+  camUpdate(dt); crowdFrame(dt);
+  if (RIDE) { const r0 = mons[0], r1 = mons[1]; if (r0 && r1) { r0.x = r1.x; r0.y = r1.y + 1; r0.hover = 58 + Math.sin(r0.t * 20) * 3; } }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -403,13 +457,28 @@ async function run(e) {
   if (e.t === 'talk') return talk(e.side, e.text, e.ms || 1900);
   if (e.t === 'out') return sendOut(e.side, e.key);
   if (e.t === 'back') { await caption(`${TR[e.side].name}: ${mons[e.side].name}, 돌아와!`, 1200); return recall(e.side); }
-  if (e.t === 'faint') return faint(e.side);
+  if (e.t === 'faint') { cheer(2200); return faint(e.side); }
   if (e.t === 'weather') { $('#wx').className = e.w || ''; return caption(e.text, 1800); }
   if (e.t === 'chip') { const m = mons[e.side]; ftext(head(m).x, head(m).y - 30, String(m.hp - e.hp)); await Promise.all([blink(m, 2), setHp(m, e.hp)]); return caption(e.text, 1300); }
+  if (e.t === 'ride') {   // 영상 2:35~2:38: 피카츄가 메타그로스 머리 위에 올라타 떨어지지 않고 10만볼트
+    const p = mons[0], g = mons[1]; p.busy++; cam.focus = head(g); cam.tz = 1.75;
+    await caption(e.text || '피카츄가 메타그로스 위로 뛰어올랐다!', 1400);
+    const x0 = p.x, y0 = p.y; await tween(520, t => { p.x = x0 + (g.x - x0) * t; p.y = y0 + (g.y - y0) * t; p.hover = Math.sin(t * Math.PI) * 120 + t * 58; });
+    RIDE = true; g.spd = 260; ftext(head(g).x, head(g).y - 70, '올라탔다!'); camShake(8, 300);
+    await talk(1, '메타그로스, 떨쳐내!', 1500); cam.focus = null; return;
+  }
+  if (e.t === 'unride') {
+    const p = mons[0], g = mons[1]; RIDE = false;
+    await caption('메타그로스가 몸을 흔들어 피카츄를 떨쳐냈다!', 1300);
+    const x0 = p.x, tx = g.x - 170, ty = g.y + 40; await tween(520, t => { p.x = x0 + (tx - x0) * t; p.y = g.y + (ty - g.y) * t; p.hover = 58 * (1 - t) + Math.sin(t * Math.PI) * 60; });
+    p.hover = 0; p.busy--; cam.tz = 1.2; return;
+  }
   if (e.t === 'field') {
     const alive = s => team[s].filter(m => m.hp > 0).length;
-    await banner(`FIELD CHANGE!<div id="score"><div class="a">${alive(0)}</div><div class="b">${alive(1)}</div></div><span class="sub">ASH  ·  ALAIN</span>`, 2200);
-    flashScreen(1, 600); $('#wx').className = ''; drawField(e.f); return wait(500);
+    cam.focus = { x:F.cx, y:F.cy }; cam.tz = .8; $('#wx').className = ''; cheer(2500);
+    const bn = banner(`FIELD CHANGE!<div id="score"><div class="a">${alive(0)}</div><div class="b">${alive(1)}</div></div><span class="sub">ASH  ·  ALAIN</span>`, 3600);
+    await wait(700); await fieldWipe('grid', 900, true); await wait(500); await fieldWipe(e.f, 1300, false);
+    await bn; cam.focus = null; cam.tz = 1.2; return wait(300);
   }
   if (e.t === 'cutin') return cutin(e.side, e.text);
   if (e.t === 'mega') {
@@ -491,7 +560,7 @@ async function start() {
   document.querySelectorAll('.mon,.ftext').forEach(e => e.remove());
   team[0] = G.trainers.ash.team.map(k => makeMon(0, k)); team[1] = G.trainers.alain.team.map(k => makeMon(1, k));
   mons[0] = mons[1] = null; renderHud(0); renderHud(1);
-  drawField('rock'); $('#wx').className = ''; clock = 0; CATCH = window.NOCATCH ? 1 : SEG[0]; RUNNING = true; cam.tz = 1.2;
+  drawField('rock'); $('#wx').className = ''; RIDE = false; clock = 0; CATCH = window.NOCATCH ? 1 : SEG[0]; RUNNING = true; cam.tz = 1.2;
   for (const e of EV) await run(e);
 }
 drawField('rock'); setupTrainers();
