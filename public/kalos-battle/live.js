@@ -2,16 +2,18 @@
 const G = window.GAME;
 const $ = s => document.querySelector(s);
 window.SPEED = 1; let PAUSED = false;
+// 0.5초 단위 영상 분석으로 잰 구간별 원본 길이 ÷ 재현 길이 (구간 시작 시각 → 보정 배속)
+const SEG = {0:3.0,29:2.5,50.5:1.97,74:1.58,93:2.0,134:3.5,153:1.11,183:3.4,208:3.2,223:1.9,305:1}; let CATCH = 1; const SP = () => window.SPEED * CATCH;
 const rnd = Math.random;
 const wait = ms => new Promise(r => {
   let left = ms, last = performance.now();
-  const tick = now => { if (!PAUSED) left -= (now - last) * window.SPEED; last = now; left <= 0 ? r() : requestAnimationFrame(tick); };
+  const tick = now => { if (!PAUSED) left -= (now - last) * SP(); last = now; left <= 0 ? r() : requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 });
 function tween(dur, fn) {
   return new Promise(res => {
     let t = 0, last = performance.now();
-    const step = now => { if (!PAUSED) t += (now - last) * window.SPEED / dur; last = now; fn(Math.min(1, t)); t >= 1 ? res() : requestAnimationFrame(step); };
+    const step = now => { if (!PAUSED) t += (now - last) * SP() / dur; last = now; fn(Math.min(1, t)); t >= 1 ? res() : requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
 }
@@ -130,7 +132,8 @@ function makeMon(side, key) {
 }
 function sprites(m) {
   const k = m.form || m.key;
-  return [{ src:`sprites/${k}.gif`, s:1.3 }, { src:`sprites/${k}.png`, s:1.1 }, { src:`${SD}ani/${k}.gif`, s:1.3 },
+  const E = window.EMBED_SPRITES || {};
+  return [...(E[k] ? [{ src:E[k], s:.62 }] : []), { src:`sprites/${k}.gif`, s:1.3 }, { src:`sprites/${k}.png`, s:1.1 }, { src:`${SD}ani/${k}.gif`, s:1.3 },
           { src:`${SD}gen5/${k}.png`, s:1.05 }, { src:`${POKEAPI}${m.dex}.png`, s:1.05 }];
 }
 function loadImg(img, list, onok) {
@@ -204,14 +207,14 @@ async function dash(a, d, big) {
     a.x = back.x + (d.x - Math.cos(ang) * 46 - back.x) * k; a.y = back.y + (d.y - Math.sin(ang) * 20 - back.y) * k; });
   gs.forEach(g => g.remove());
   const rx = a.x - Math.cos(ang) * 110, ry = a.y - Math.sin(ang) * 60;
-  setTimeout(() => moveTo(a, rx, ry, 380).then(() => { a.busy--; a.lockFace = false; newTarget(a); }), 120 / window.SPEED);
+  setTimeout(() => moveTo(a, rx, ry, 380).then(() => { a.busy--; a.lockFace = false; newTarget(a); }), 120 / SP());
   camShake(big ? 12 : 6, 200);
 }
 async function glowM(m, col, ms = 400) { m.img.style.filter = `drop-shadow(0 0 8px ${col}) brightness(1.5)`; await wait(ms); m.img.style.filter = ''; }
 async function cloneFx(m, n = 6) {
   m.busy++; const gs = [];
   for (let i = 0; i < n; i++) { const g = ghost(m, .6); gs.push(g); const a = i / n * Math.PI * 2;
-    g.animate([{ transform:g.style.transform }, { transform:`translate(${m.x + Math.cos(a) * 80}px,${m.y + Math.sin(a) * 45}px)` }], { duration:500 / window.SPEED, fill:'forwards', easing:'ease-out' }); }
+    g.animate([{ transform:g.style.transform }, { transform:`translate(${m.x + Math.cos(a) * 80}px,${m.y + Math.sin(a) * 45}px)` }], { duration:500 / SP(), fill:'forwards', easing:'ease-out' }); }
   await wait(900); gs.forEach(g => g.remove()); m.busy--;
 }
 async function speedFx(m) { m.busy++; for (let i = 0; i < 5; i++) { const g = ghost(m, .4); await moveTo(m, m.x + (rnd() - .5) * 160, m.y + (rnd() - .5) * 90, 90); g.remove(); } m.busy--; }
@@ -300,16 +303,16 @@ async function setHp(m, hp) {
 }
 function ftext(x, y, text, cls = '') {
   const d = document.createElement('div'); d.className = 'ftext ' + cls; d.textContent = text;
-  d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.animationDuration = 1.1 / window.SPEED + 's';
-  world.appendChild(d); setTimeout(() => d.remove(), 1100 / window.SPEED);
+  d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.animationDuration = 1.1 / SP() + 's';
+  world.appendChild(d); setTimeout(() => d.remove(), 1100 / SP());
 }
 function tag(side, text) {
   document.querySelectorAll('.tag.' + (side ? 'r' : 'l')).forEach(e => e.remove());
   const d = document.createElement('div'); d.className = 'tag ' + (side ? 'r' : 'l'); d.textContent = text + '!';
-  $('#stage').appendChild(d); setTimeout(() => d.remove(), 1500 / window.SPEED);
+  $('#stage').appendChild(d); setTimeout(() => d.remove(), 1500 / SP());
 }
 let capT;
-function caption(text, ms = 1500) { const c = $('#caption'); c.textContent = text; c.classList.add('on'); clearTimeout(capT); capT = setTimeout(() => c.classList.remove('on'), ms / window.SPEED); return wait(Math.min(ms, 900)); }
+function caption(text, ms = 1500) { const c = $('#caption'); c.textContent = text; c.classList.add('on'); clearTimeout(capT); capT = setTimeout(() => c.classList.remove('on'), ms / SP()); return wait(Math.min(ms, 900)); }
 async function talk(side, text, ms = 1900) {
   document.querySelectorAll('.talk.' + (side ? 'r' : 'l')).forEach(e => e.remove());
   const t = TR[side], d = document.createElement('div'); d.className = 'talk ' + (side ? 'r' : 'l'); d.style.setProperty('--c', t.c);
@@ -376,6 +379,12 @@ async function hit(def, att, hp, type, f) {
   await Promise.all([knock(def, att, f.includes('se') || crit ? 45 : 28), setHp(def, hp)]);
 }
 async function run(e) {
+  if (e.t === 'at') { // 원본 영상의 시각(경기 시계 기준)에 맞춘다
+    const late = clock - e.at; (window.SYNC = window.SYNC || []).push([e.at, +clock.toFixed(1)]);
+    if (late < 0) { CATCH = window.NOCATCH ? 1 : (SEG[e.at] || 1); while (clock < e.at) await wait(50); }
+    else CATCH = window.NOCATCH ? 1 : (SEG[e.at] || 1);
+    return;
+  }
   if (e.t === 'say') return caption(e.text, 1800);
   if (e.t === 'talk') return talk(e.side, e.text, e.ms || 1900);
   if (e.t === 'out') return sendOut(e.side, e.key);
@@ -468,7 +477,7 @@ async function start() {
   document.querySelectorAll('.mon,.ftext').forEach(e => e.remove());
   team[0] = G.trainers.ash.team.map(k => makeMon(0, k)); team[1] = G.trainers.alain.team.map(k => makeMon(1, k));
   mons[0] = mons[1] = null; renderHud(0); renderHud(1);
-  drawField('rock'); $('#wx').className = ''; clock = 0; RUNNING = true; cam.tz = 1.2;
+  drawField('rock'); $('#wx').className = ''; clock = 0; CATCH = window.NOCATCH ? 1 : SEG[0]; RUNNING = true; cam.tz = 1.2;
   for (const e of EV) await run(e);
 }
 drawField('rock'); setupTrainers();

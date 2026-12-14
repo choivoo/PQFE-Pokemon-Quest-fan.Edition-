@@ -16,6 +16,7 @@ async function hitTo(ts, hp, type, f) {
   if (f.includes('nve')) await say('효과가 별로인 듯하다...', 300);
 }
 async function runEvent(e) {
+  if (e.t === 'at') return;
   if (e.t === 'say') return say(e.text, 700);
   if (e.t === 'out') {
     const s = S.sides[e.side]; s.active = s.team.findIndex(m => m.key === e.key);
