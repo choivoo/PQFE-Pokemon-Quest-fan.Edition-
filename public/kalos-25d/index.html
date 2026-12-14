@@ -1998,7 +1998,7 @@ function soundFx(id,pan=0){
  else{sound(950,6100,.23,.16);sound(2600,230,.31,.13,'noise',.12)}
 }
 function score(){
- if(!AC||muted||SPEED>2)return
+ if(!AC||muted||SPEED>3)return
  const t=clock,F0=(window.__T&&window.__T.fin)||1e9,n=Math.floor(AC.currentTime*(t<16||t>=F0+26.2||window.CINE?3:(chapter===94||chapter>=225?5:4)*EP_TEMPO[EP]))
  if(n===beat)return
  beat=n
