@@ -1542,7 +1542,7 @@ function newTarget(m) {
 let lastSecond=-1,lastT = vtime, clock = 0, RIDE = false;
 function frame(now) {
   const dt = Math.min(.05, (now - lastT) / 1000) * (PAUSED ? 0 : 1); lastT = now;
-  if (RUNNING) { clock += dt;score();broadcast();if(clock>459||cutView)xyzCuts(); const s = Math.floor(clock+.0001); if(s!==lastSecond){lastSecond=s;$('#clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }}
+  if (RUNNING) { clock += dt;score();broadcast();if(window.CUTS_ON||cutView)xyzCuts(); const s = Math.floor(clock+.0001); if(s!==lastSecond){lastSecond=s;$('#clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }}
   for (const m of mons) {
     if (!m || !m.el) continue;
     m.t += dt;
@@ -1701,7 +1701,7 @@ function tag(side, text) {
 let capT;
 function caption(text, ms = 1500) { const c = $('#caption'); c.textContent = text; c.classList.add('on'); capT?.(); capT = later(() => c.classList.remove('on'), ms); return wait(Math.min(ms, 900)); }
 async function talk(side, text, ms = 1900) {
-  if(chapter!==152&&clock<542)coachShot(side,ms/1000)
+  if(chapter!==152&&clock<((window.__T&&window.__T.fin)||1e9))coachShot(side,ms/1000)
   document.querySelectorAll('.talk.' + (side ? 'r' : 'l')).forEach(e => e.remove());
   const t = TR[side], d = document.createElement('div'); d.className = 'talk ' + (side ? 'r' : 'l'); d.style.setProperty('--c', t.c);
   d.appendChild(portrait(t.key)); const s = document.createElement('div'); s.innerHTML = `<b>${t.name}</b>${text}`; d.appendChild(s);
@@ -1875,11 +1875,21 @@ async function start() {
   document.querySelectorAll('.mon,.ftext').forEach(e => e.remove());
   team[0] = G.trainers.ash.team.map(k => makeMon(0, k)); team[1] = G.trainers.alain.team.map(k => makeMon(1, k));
   mons[0] = mons[1] = null; renderHud(0); renderHud(1);
-  window.SPEED=1;$("#bSpeed").textContent="x1";window.SYNC=[];frozen=false;drawField("rock");$("#wx").className="";RIDE=false;window.FINCAM=null;clock=0;chapter=0;beat=-1;sequence=0;shot=sideline=bondGesture=null;CATCH=1;RUNNING=true;cam.tz=cam.z=.8;cam.focus=null;debt=0;
-  await prologue()
+  window.SPEED=1;$("#bSpeed").textContent="x1";window.SYNC=[];frozen=false;drawField("rock");$("#wx").className="";RIDE=false;window.FINCAM=null;EP=0;comIdx=0;window.CINE=false;window.CUTS_ON=false;clock=0;chapter=0;beat=-1;sequence=0;shot=sideline=bondGesture=null;CATCH=1;RUNNING=true;cam.tz=cam.z=.8;cam.focus=null;debt=0;
+  await prologue();await episodeIntro(0)
   cam.tz=1.25;await Promise.all([sendOut(0,"pikachu"),sendOut(1,"tyranitar")]);tag(1,"SAND STREAM!");cam.tz=1.2;banner("FIGHT!",1500);
-  window.__T={loop:clock};{const MAIN=EV.slice(7),NI=MAIN.findIndex(e=>e.t==="finish"),N=NI<0?MAIN.length:NI,FE=MAIN.slice(0,N).filter(e=>e.t==="mv"||e.t==="clash").length;let j=0
-  for(let i=0;i<N;i++){const e=MAIN[i];await run(e);if(e.t==="mv"||e.t==="clash")await interlude(j++,FE)}}window.__T.fin=clock;
+  window.__T={loop:clock};{
+   const MAIN=EV.slice(7),NI=MAIN.findIndex(e=>e.t==="finish"),N=NI<0?MAIN.length:NI
+   let ep=0;const cnt=[0,0,0,0,0]
+   for(let i=0;i<N;i++){const e=MAIN[i];if(e.t==='at'&&EPISODES[ep].endAt===e.at)ep++;if(e.t==='mv'||e.t==='clash')cnt[ep]++}
+   let m=0
+   for(let i=0;i<N;i++){const e=MAIN[i]
+    if(e.t==='at'&&EPISODES[EP].endAt===e.at){await episodeOutro(EP);EP++;m=0;await episodeIntro(EP)}
+    if(e.t==='mv')LAST={a:mons[e.by],d:mons[1-e.by],move:e.move}
+    await run(e)
+    if(e.t==="mv"||e.t==="clash"){const k=EP,s0=k?k*EP_LEN+INTRO:window.__T.loop,e0=(k+1)*EP_LEN-(k===4?FIN_LEN:OUTRO);await interlude(s0+(++m)/Math.max(1,cnt[k])*(e0-s0))}
+   }}
+  window.__T.fin=clock;beats[4][0]=clock;beats[4][1]=clock+13;window.CUTS_ON=true;
   await finale()
 }
 drawField('rock'); setupTrainers();
@@ -1926,7 +1936,9 @@ function synthVoice(f,end,seconds,volume,wave='sine',delay=0,pan=0){
 }
 function soundFx(id,pan=0){
  if(fxMuted||!AC)return
- const sound=(f,e,d,g,w='noise',delay=0)=>voice(f,e,d,g,w,delay,pan)
+ const PK=(typeof EP_PITCH!=='undefined'?EP_PITCH[EP]:1),sound=(f,e,d,g,w='noise',delay=0)=>voice(f*PK,e*PK,d,g,w,delay,pan)
+ if(id==='stinger'){for(const [i,n] of [0,3,6,10].entries())sound(110*2**(n/12),108*2**(n/12),2.6,.07,'sawtooth',i*.05);sound(60,30,2.2,.3,'sine');return}
+ if(id==='tick'){sound(1800,1700,.05,.05,'square');return}
  if(id==='impact'||id==='boom'){
   const big=id==='boom'
   sound(156,29,big?1.4:.28,big?.35:.16,'sine')
@@ -1946,15 +1958,15 @@ function soundFx(id,pan=0){
 }
 function score(){
  if(!AC||muted||SPEED!==1)return
- const t=clock,n=Math.floor(t*(t<16||t>=569?3:chapter===94||chapter>=225?5:4))
+ const t=clock,F0=(window.__T&&window.__T.fin)||1e9,n=Math.floor(t*(t<16||t>=F0+26.2||window.CINE?3:(chapter===94||chapter>=225?5:4)*EP_TEMPO[EP]))
  if(n===beat)return
  beat=n
- if(t>554&&t<569){
-  if(n%7===0&&t<565)soundFx('heart')
+ if(t>F0+11.2&&t<F0+26.2){
+  if(n%7===0&&t<F0+22.2)soundFx('heart')
   return
  }
- const soft=t<16||t>569,bar=n>>4,step=n%16
- const root=(soft?[60,55,57,53,60,55,53,55]:chapter>=225?[50,46,53,48,50,43,45,45]:chapter===94?[52,48,55,50]:[45,41,48,43,45,41,38,40])[bar%(chapter===94&&!soft?4:8)]
+ const soft=t<16||t>F0+26.2||window.CINE,bar=n>>4,step=n%16
+ const root=(soft?[60,55,57,53,60,55,53,55]:chapter>=225?[50,46,53,48,50,43,45,45]:chapter===94?[52,48,55,50]:[45,41,48,43,45,41,38,40])[bar%(chapter===94&&!soft?4:8)]+(soft?0:EP_KEY[EP])
  const hz=m=>440*2**((m-69)/12)
  const minor=![41,43,48,53,55,60,46].includes(root),third=minor?3:4
  if(step%8===0){
@@ -1970,7 +1982,10 @@ function score(){
  if(step%2===0)voice(9100,5400,.09,.032,'noise',0,.32)
  const motif=chapter>=225?[12,7,12,14,15,14,12,7,10,12,7,3,7,10,12,14]:[7,12,14,12,7,3,0,7,12,15,14,12,10,7,3,7]
  let f=hz(root+motif[step]+(bar%4===3?-12:0))
- if(step%4!==3)voice(f,f,.35,.031,'triangle',0,-.2)
+ if(step%4!==3)voice(f,f,.35,.031,EP_WAVE[EP],0,-.2)
+ if(EP>=2&&step%4===2)voice(9800,7000,.05,.02,'noise',0,.4)
+ if(EP>=3&&step%8===6)voice(62,40,.35,.09,'sine')
+ if(EP===4&&step===15)voice(hz(root+24),hz(root+24),.5,.015,'square',0,.3)
  if(bar%4!==3&&step%4===0){voice(f,f*.998,.95,.023,'sawtooth');voice(f*2,f*2,.7,.013,'sine',.05,.22)}
 }
 document.addEventListener('visibilitychange',()=>{if(!PAUSED)audioState(document.hidden)})
@@ -2456,10 +2471,10 @@ async function flight(){
  cam.tz=1.2
 }
 async function ending(a,b){
- await until(560.6)
+ await until(FT(560.6))
  cam.focus=head(b);cam.tz=1.62
  await tween(1600,t=>{b.hover=26*(1-t);b.img.style.transform='rotate('+Math.sin(Math.PI*t)*13+'deg)'})
- await until(563)
+ await until(FT(563))
  cam.focus=head(a);cam.tz=1.85
  await releaseBond(a)
  await wait(860)
@@ -2470,10 +2485,10 @@ async function ending(a,b){
  })])
  a.alive=false;renderHud(0)
  camShake(5,250);LFX.spray(a.x,a.y,22,['#d2be80','#edddbb'],{size:4,speed:2})
- await until(567);soundFx("crowd");cam.tz=1.07;cam.focus={x:600,y:380}
+ await until(FT(567));soundFx("crowd");cam.tz=1.07;cam.focus={x:600,y:380}
  const judge=layer();judge.style.setProperty('--tone','#ffcf66')
  subtitle(judge,'심판','개굴닌자, 전투 불능! 리자몽, 시합 가능!')
- await until(570.2);judge.remove();cheer(3200)
+ await until(FT(570.2));judge.remove();cheer(3200)
  await banner('우승　 알랭!',2700,true)
  await stands(1600)
  await scene(1,'이겼어… 리자몽. 우리가 해냈어!',3000)
@@ -2486,10 +2501,10 @@ async function ending(a,b){
  await scene(1,'다음에도 꼭 배틀하자. 이번엔 내가 찾아갈게.',3100)
  await scene(0,'응! 그때는 우리가 이길 거야!',2450)
  cam.focus=null;cam.tz=.8;cheer(4000)
- await until(596)
+ await until(FT(596))
  const end=layer();end.innerHTML='<div class="title"><small>칼로스리그　 ·　 결승전</small>우승　알랭<em>준우승　지우　　 /　　 최종 스코어　 1 – 0</em></div>'
  await tween(750,t=>end.style.opacity=t)
- await until(600);$('#again').style.display='block';$('#ctrl').style.display='none';RUNNING=false
+ await until(FT(600));$('#again').style.display='block';$('#ctrl').style.display='none';RUNNING=false
  $('#again').onclick=()=>{end.remove();start()}
 }
 </script><script>let cutView
@@ -2587,11 +2602,12 @@ function xyzCuts(){
   actor(1,821-drop*89,170+drop*158,296,drop?'Attack':null)
   actor(0,238-fly*52,348,223,fly?'Attack':'Cast')
   let x=248+fly*247,y=129+fly*168,r=43+sat(t/3)*179
-  if(t>6)for(let j=0;j<65;j++){
-   let p=j/65,X=762-p*262*fly,Y=419-128*p*fly
-   line('#ff6014',21,[X,Y],[X+26*sin(j),Y-44-92*Math.abs(sin(j+t*19))])
-   line('#ffef68',12,[X,Y],[X,Y-66*Math.abs(sin(j+t*19))])
-  }
+  if(t>6){const B=[];for(let j=0;j<46;j++){const a=j*2.399,rr=(j/46)**.5*150;B.push([762-110*fly+Math.cos(a)*rr*1.3,445-60*fly+Math.sin(a)*rr*.42,j])}
+   B.sort((p,q)=>p[1]-q[1]);c.save();const gl=c.createRadialGradient(762-110*fly,445-60*fly,8,762-110*fly,445-60*fly,230);gl.addColorStop(0,'#bfe8ffcc');gl.addColorStop(.4,'#2a7cff77');gl.addColorStop(1,'#0000');c.fillStyle=gl;c.beginPath();c.ellipse(762-110*fly,445-60*fly,240,80,0,0,7);c.fill()
+   for(const [X,Y,j] of B){const dp=.55+(Y-380)/160,h=(80+120*Math.abs(sin(j+t*11)))*dp,w=16*dp
+    const g=c.createLinearGradient(0,Y-h,0,Y);g.addColorStop(0,'#7fd8ff00');g.addColorStop(.3,'#7fd8ff');g.addColorStop(1,'#1838ff');c.fillStyle=g
+    c.beginPath();c.moveTo(X-w,Y);c.quadraticCurveTo(X-w*.5+6*sin(t*25+j),Y-h*.6,X,Y-h);c.quadraticCurveTo(X+w*.5,Y-h*.6,X+w,Y);c.fill();c.fillStyle='#eafcff';c.fillRect(X-w*.15,Y-h*.75,w*.3,h*.7)}
+   c.restore()}
   {const gy=470,hot=t>2.4,gl=c.createRadialGradient(x,gy,0,x,gy,r*1.6);gl.addColorStop(0,hot?'rgba(255,150,40,.5)':'rgba(80,220,255,.45)');gl.addColorStop(1,'rgba(0,0,0,0)')
    c.fillStyle=gl;c.beginPath();c.ellipse(x,gy,r*1.6,r*.3,0,0,TAU);c.fill();shadow(x,gy,r*.8)}
   c.save();c.translate(x,y);c.rotate(-.1+fly*.55);c.scale(1,.34+fly*.35)
@@ -2603,39 +2619,146 @@ function xyzCuts(){
  }
 }
 </script><script>
-/* ===== 20분 확장: 기술과 기술 사이를 영상 분위기 그대로 채우는 막간 연출 =====
-   목표 시각에 맞춰 견제·탐색전·정면 충돌·관중 함성·해설·트레이너 지시를 섞어 넣는다(HP 변화 없음). */
-const TOTAL_LEN=1200,FIN_LEN=window.FIN_LEN_OVERRIDE||51
-const FILL_COM=['서로 거리를 재고 있습니다. 한 치의 틈도 보이지 않아요!','관중석이 들썩입니다! 칼로스 전체가 이 경기를 보고 있어요!','지금 저 움직임, 다음 공격을 노리는 견제입니다!','정면으로 부딪쳤습니다! 힘은 완전히 대등해요!','트레이너의 지시가 빨라집니다. 승부처가 다가오네요!','필드 전체를 쓰는 고속전! 눈으로 쫓기도 어렵습니다!','잠깐 숨을 고르는 두 포켓몬. 하지만 눈빛은 그대로예요!','이 결승, 어느 쪽이 이겨도 이상하지 않습니다!','피하고, 다시 파고듭니다! 엄청난 집중력이에요!','양쪽 모두 상대의 버릇을 읽기 시작했습니다!']
-const FILL_TALK=[['아직이야! 상대 움직임을 잘 봐!','침착하게! 우리 페이스로 가자!','지금이야, 파고들어!','괜찮아, 넌 할 수 있어!','좋아, 그 느낌 그대로!'],['서두르지 마라. 빈틈은 반드시 생긴다.','거리를 유지해.','훌륭하다… 하지만 아직이다.','정면에서 받아쳐!','이 승부, 끝까지 간다.']]
+/* ===== 5화 넷플릭스식 에피소드 구성 (화당 20분, 총 100분) ===== */
+var EP=0,EP_LEN=1200,INTRO=38,OUTRO=56,TOTAL_LEN=EP_LEN*5,FIN_LEN=window.FIN_LEN_OVERRIDE||51,LAST=null
+var EP_KEY=[0,2,-3,5,-2],EP_TEMPO=[1,1.05,1.1,1.16,1.24],EP_WAVE=['triangle','square','sawtooth','triangle','sawtooth'],EP_PITCH=[1,1.06,.93,1.12,.88]
+const EPISODES=[
+ {endAt:50.5,title:'모래바람 속의 개막',tag:'Sandstorm Opening',color:'#e0a040',
+  recap:'',next:'얼어붙은 강 위에서 루차불이 날아오른다. 그리고 알랭의 단두대가 번뜩인다.',
+  cliff:'음번이 쓰러졌다… 알랭의 포푸니라는 아직 상처 하나 없다.'},
+ {endAt:94,title:'얼어붙은 강과 단두대',tag:'Frozen River',color:'#7fd8ff',
+  recap:'모래바람을 뚫고 피카츄가 마기라스를 쓰러뜨렸다. 그러나 음번은 포푸니라 앞에 무릎을 꿇었다.',
+  next:'하늘 위의 결투. 파이어로와 켄호로우, 공중으로 떠오른 스타디움!',
+  cliff:'단두대 일격필살! 지우의 포켓몬이 한 방에…!'},
+ {endAt:163,title:'하늘을 가르는 날개',tag:'Sky Duel',color:'#ffb060',
+  recap:'루차불의 화려한 비행, 그리고 단두대. 남은 포켓몬은 점점 줄어든다.',
+  next:'번개와 강철, 메타그로스 위에 올라탄 피카츄. 그리고 끝내 리자몽이 나온다.',
+  cliff:'그리고 마침내… 알랭의 에이스, 리자몽이 필드에 섰다.'},
+ {endAt:225,title:'번개, 강철, 그리고 비',tag:'Thunder & Steel',color:'#ffe040',
+  recap:'하늘의 결투는 동귀어진. 피카츄는 메타그로스를 넘어섰고, 리자몽이 모습을 드러냈다.',
+  next:'메가진화 대 유대변화. 블래스트번과 물수리검, 최후의 일격.',
+  cliff:'남은 것은 단 한 마리씩. 리자몽과 개굴닌자.'},
+ {endAt:null,title:'유대의 끝에서',tag:'Bond Phenomenon',color:'#40c8ff',
+  recap:'번개와 강철의 격전 끝에 남은 건 리자몽과 개굴닌자. 이제 모든 것을 건다.',next:'',cliff:''}
+]
+window.EPISODES=EPISODES
+function FT(x){return ((window.__T&&window.__T.fin)||542.8)+x-542.8}
+const EPCSS=document.createElement('style');EPCSS.textContent=`
+.epo{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:inherit;text-align:center;pointer-events:none;background:#000;opacity:0;transition:opacity .25s}
+.epo h1{font-size:62px;margin:.1em 0;letter-spacing:.04em;text-shadow:0 0 22px var(--c),0 4px 0 #000}
+.epo h2{font-size:22px;margin:0;color:var(--c);letter-spacing:.3em}
+.epo p{font-size:22px;max-width:900px;line-height:1.6;margin:.6em}
+.epo .tbc{font-size:54px;font-style:italic;font-weight:900;color:#ffd84a;text-shadow:4px 4px 0 #b02020}
+.epo .cred{position:absolute;left:0;right:0;font-size:20px;line-height:2.1;color:#ddd}
+.epo .card{position:absolute;right:40px;bottom:40px;width:420px;background:#141414ee;border-radius:8px;padding:18px;text-align:left;box-shadow:0 8px 40px #000}
+.epo .card b{display:block;font-size:13px;color:#aaa;letter-spacing:.2em}.epo .card i{display:block;font-style:normal;font-size:24px;margin:.3em 0}
+.epo .bar{height:4px;background:#444;border-radius:2px;margin-top:12px}.epo .bar div{height:100%;background:#e50914;width:0}
+.epo button{pointer-events:auto;margin-top:12px;background:#fff;color:#000;border:0;border-radius:4px;padding:10px 22px;font-size:18px;font-weight:700;cursor:pointer}
+.epo .skip{position:absolute;right:40px;bottom:46px;background:#0008;color:#fff;border:2px solid #fff}
+.epo .ttl{position:absolute;left:44px;top:34px;font-size:16px;color:#aaa;text-align:left}`
+document.head.append(EPCSS)
+function epLayer(color){const d=document.createElement('div');d.className='epo';d.style.setProperty('--c',color);document.body.append(d);requestAnimationFrame(()=>d.style.opacity=1);return d}
+async function secs(s,flag){const e=clock+s;while(clock<e&&!(flag&&flag.v))await until(Math.min(e,clock+.1))}
+function jingle(ep,end){const base=[220,247,196,262,185][ep]*(end?.75:1),seq=end?[0,-2,-5,-7,-12]:[0,4,7,12,16,19];seq.forEach((n,i)=>voice(base*2**(n/12),base*2**(n/12),end?.9:.35,.06,EP_WAVE[ep],i*(end?.32:.13)));voice(80,40,1.2,.2,'sine')}
+async function episodeIntro(k){
+ const E=EPISODES[k];window.CINE=true;const skip={v:false}
+ const d=epLayer(E.color),btn=document.createElement('button');btn.className='skip';btn.textContent='오프닝 건너뛰기';btn.onclick=()=>skip.v=true
+ if(k>0){d.innerHTML='<h2>이전 이야기</h2><p>'+E.recap+'</p>';d.append(btn);soundFx('wind');await secs(9,skip)
+  d.innerHTML='<h2>PREVIOUSLY</h2><p>'+EPISODES[k-1].cliff+'</p>';d.append(btn);soundFx('heart');await secs(6,skip)}
+ d.innerHTML='<h2>POKÉMON KALOS LEAGUE · FINAL</h2><h1>지우 VS 알랭</h1><p>'+E.tag+'</p>';d.append(btn);jingle(k);soundFx('crowd');await secs(k?9:6,skip)
+ d.innerHTML='<h2>제'+(k+1)+'화</h2><h1>'+E.title+'</h1>';soundFx('mega');await secs(5)
+ d.style.opacity=0;await secs(.4);d.remove();window.CINE=false
+ if(k>0&&!window.NOFILL){commentator(['자, 결승전 다시 갑니다! 필드는 아직 뜨겁습니다!','관중석이 숨을 죽입니다. 운명의 후반전!','지우 선수, 남은 포켓몬으로 어떻게 뒤집을까요!','이제 마지막입니다. 칼로스의 왕좌는 누구에게!'][k-1]);stands(1400);soundFx('crowd');await secs(2)}
+}
+async function episodeOutro(k){
+ const E=EPISODES[k],N=EPISODES[k+1];window.CINE=true
+ // 클라이맥스 정지 + 스팅어
+ const fz=epLayer(E.color);fz.style.background='radial-gradient(#0000 40%,#000c)';soundFx('stinger');camShake?.(10,500)
+ fz.innerHTML='<p style="font-size:30px;font-weight:900;text-shadow:0 0 12px #000">'+E.cliff+'</p>';await secs(4.5)
+ fz.innerHTML='<div class="tbc">To Be Continued ⟶</div>';await secs(3.5);fz.remove()
+ // 엔딩 크레딧
+ const d=epLayer(E.color);jingle(k,true);const cr=document.createElement('div');cr.className='cred'
+ cr.innerHTML=['<b>제'+(k+1)+'화 「'+E.title+'」</b>','','원안 — Pokémon Battlegrounds 팬 영상','지우 — 피카츄 · 음번 · 루차불 · 파이어로 · 미끄래곤 · 개굴닌자','알랭 — 마기라스 · 포푸니라 · 킬가르도 · 켄호로우 · 메타그로스 · 리자몽','스프라이트 — PMD SpriteCollab','연출 — 2.5D 배틀 엔진','음악·효과음 — WebAudio 합성','','팬 제작 비상업 작품'].join('<br>')
+ d.append(cr);const t0=clock;while(clock<t0+22){cr.style.top=(110-(clock-t0)/22*150)+'%';await until(clock+.05)}
+ // 다음 화 예고
+ d.innerHTML='<h2>다음 화 예고</h2><h1>제'+(k+2)+'화 「'+N.title+'」</h1><p>'+E.next+'</p>';soundFx('thunder');await secs(10)
+ // 넷플릭스식 다음 화 카드
+ d.innerHTML='<div class="ttl">지우 VS 알랭 · 제'+(k+1)+'화 종료</div><div class="card"><b>다음 화</b><i>제'+(k+2)+'화 '+N.title+'</i><span id="epcd">10초 후 재생</span><div class="bar"><div></div></div><button>▶ 다음 화 재생</button></div>'
+ const go={v:false};d.querySelector('button').onclick=()=>go.v=true
+ for(let i=10;i>0&&!go.v;i--){d.querySelector('#epcd').textContent=i+'초 후 재생';d.querySelector('.bar div').style.width=(10-i+1)*10+'%';soundFx('tick');await secs(1,go)}
+ d.style.opacity=0;await secs(.4);d.remove()
+ if(!window.NOFILL)await until(Math.max(clock,(k+1)*EP_LEN))
+ window.CINE=false
+}
+/* 해설: 진행률 기준으로 재배치 + 컷인 시점 계산 */
+let comIdx=0,lastChap=-1
+function broadcast(){
+ const L=window.__T&&window.__T.loop
+ if(L!=null&&!window.__T.fin){
+  const est=window.NOFILL?542.78:TOTAL_LEN-FIN_LEN,p=(clock-L)/(est-L)
+  while(comIdx<commentary.length&&(commentary[comIdx][0]-17.37)/(542.78-17.37)<=p){if(!window.CINE)commentator(commentary[comIdx][1]);comIdx++}
+  if(EP===4&&!window.CUTS_ON&&clock>est-84){const off=est-542.8;window.CUTS_ON=true;[[461,469],[500,506],[511,517],[524,530]].forEach((b,i)=>{beats[i][0]=b[0]+off;beats[i][1]=b[1]+off});beats[4][0]=beats[4][1]=1e9}
+ }
+ if(chapter!==lastChap){if(lastChap>=0&&!window.CINE){stands(900);soundFx('crowd')}lastChap=chapter}
+}
+/* 막간 연출 */
+const FILL_COM=[
+ '두 트레이너 모두 한 치의 물러섬도 없습니다!','관중석이 들썩입니다! 이 긴장감, 결승전답습니다!','서로의 호흡을 읽는 탐색전이 계속됩니다.',
+ '방금 그 회피, 보셨습니까? 엄청난 반응 속도!','지우 선수의 표정이 진지해졌습니다.','알랭 선수, 냉정하게 다음 수를 계산합니다.',
+ '이 한 수가 승부를 가를 수도 있습니다!','필드 위의 공기가 무겁게 가라앉습니다…','양쪽 다 체력이 만만치 않습니다!','정말 숨 막히는 공방입니다!']
+const EP_COM=[
+ ['모래바람이 시야를 가립니다! 피카츄, 버틸 수 있을까요?','마기라스의 위압감, 대단합니다!'],
+ ['얼음 위의 공방! 발 디딜 곳 하나가 승부를 가릅니다!','포푸니라의 속도, 눈으로 따라가기 힘듭니다!'],
+ ['하늘 위의 결투! 스타디움 전체가 떠오르는 듯합니다!','바람을 읽는 쪽이 이깁니다!'],
+ ['전기와 강철의 충돌! 필드가 번쩍입니다!','메타그로스의 계산을 지우가 무너뜨릴 수 있을까요!'],
+ ['메가리자몽X의 푸른 불꽃! 경기장이 타오릅니다!','유대의 힘! 지우와 개굴닌자의 심장이 하나로 뛰고 있습니다!']]
+const FILL_TALK=[
+ ['아직이야! 끝까지 가자!','침착하게… 기회는 반드시 와!','좋아, 그 느낌이야!','우리가 해 온 걸 믿어!','지금은 버텨! 다음 순간을 노려!'],
+ ['서두르지 마라. 상대를 읽어라.','흔들리지 마. 계산대로다.','그 틈을 놓치지 마라.','지우… 역시 강하군.','최강을 증명한다. 여기서.']]
+const FLASH=[['기억','칼로스 여행','처음 만났던 날을 떠올려'],['각오','최강을 향해','플라드리의 말이 떠오른다'],['유대','함께라면','여기까지 같이 왔잖아']]
 const pick=a=>a[Math.floor(Math.random()*a.length)]
-let lastCom=-99
-async function interlude(j,F){
+let lastCom=-99,lastBig=-99
+async function interlude(target){
  if(window.NOFILL)return
- const L=window.__T.loop,END=TOTAL_LEN-FIN_LEN,target=L+(j+1)/F*(END-L)
  let guard=0
- while(clock<target-.4&&guard++<40){
+ while(clock<target-.4&&guard++<60){
   const [a,b]=mons,ok=a&&b&&a.alive&&b.alive&&a.el&&b.el&&!air&&!RIDE&&chapter<289
   if(!ok){await until(Math.min(target,clock+1));continue}
   const left=target-clock,r=Math.random()
   if(left<2.2){await until(target);break}
-  if(r<.28){ // 탐색전: 카메라가 두 포켓몬 사이를 낮게 훑는다
-   cam.tz=1.32;await wait(Math.min(left,2.4)*1000);cam.tz=1.2
-  }else if(r<.5){ // 견제: 한쪽이 파고들고 다른 쪽이 피한다
-   const s=Math.random()<.5?0:1,x=mons[s],y=mons[1-s]
-   takeShot(x,y,'range');await Promise.all([dash(x,y,false),wait(140).then(()=>dodge(y,x))]);await wait(700)
-  }else if(r<.68){ // 정면 충돌
-   takeShot(a,b,'clash');await Promise.all([dash(a,b,true),dash(b,a,true)])
-   const mx=(a.x+b.x)/2,my=(a.y+b.y)/2-40;LFX.spray(mx,my,26,['#fff','#ffe768'],{speed:8,size:6});ftext(mx,my-30,'CLASH!','se');soundFx('boom');await wait(900)
-  }else if(r<.82&&clock-lastCom>14){ // 해설
-   lastCom=clock;commentator(pick(FILL_COM));await wait(2400)
-  }else if(r<.93){ // 트레이너 지시
-   const s=Math.random()<.5?0:1;coachShot(s,2.2);talk(s,pick(FILL_TALK[s]),1800);await wait(2300)
-  }else{ // 관중 함성
-   stands(900);soundFx('crowd');await wait(1500)
-  }
+  if(r<.16){ cam.tz=1.34;soundFx('heart');await wait(Math.min(left,2.6)*1000);cam.tz=1.2 }
+  else if(r<.32){ const s=Math.random()<.5?0:1,x=mons[s],y=mons[1-s];takeShot(x,y,'range');await Promise.all([dash(x,y,false),wait(140).then(()=>dodge(y,x))]);await wait(650) }
+  else if(r<.44){ for(let i=0;i<3&&clock<target-1.5;i++){const s=i%2,x=mons[s],y=mons[1-s];takeShot(x,y,'range');await Promise.all([dash(x,y,i===2),wait(110).then(()=>dodge(y,x))]);soundFx('impact');await wait(260)} }
+  else if(r<.54){ takeShot(a,b,'clash');await Promise.all([dash(a,b,true),dash(b,a,true)])
+   const mx=(a.x+b.x)/2,my=(a.y+b.y)/2-40;LFX.spray(mx,my,30,['#fff',EPISODES[EP].color],{speed:9,size:6});LFX.rings?.({x:mx,y:my},EPISODES[EP].color);ftext(mx,my-30,'CLASH!','se');soundFx('boom');camShake?.(8,300);await wait(900) }
+  else if(r<.66&&clock-lastCom>12){ lastCom=clock;commentator(Math.random()<.5?pick(EP_COM[EP]):pick(FILL_COM));await wait(2400) }
+  else if(r<.76){ const s=Math.random()<.5?0:1;coachShot(s,2.2);talk(s,pick(FILL_TALK[s]),1800);await wait(2300) }
+  else if(r<.83&&clock-lastBig>40&&left>5){ lastBig=clock;const s=Math.random()<.5?0:1;await scene(s,pick(FILL_TALK[s]),2600) }
+  else if(r<.89&&clock-lastBig>40&&left>5){ lastBig=clock;const f=pick(FLASH);soundFx('wind');await title(f[0],f[1],f[2],2600) }
+  else if(r<.95&&LAST&&LAST.a.alive&&LAST.d.alive&&LIVE_FX[LAST.move]&&clock-lastBig>30&&left>4){ lastBig=clock
+   const rp=epLayer('#fff');rp.style.background='transparent';rp.innerHTML='<div class="ttl" style="color:#fff;font-size:22px">● REPLAY</div>';
+   try{await liveFx(LAST.a,LAST.d,LAST.move,{x:LAST.d.x,y:LAST.d.y-20})}catch(e){};rp.remove();await wait(500) }
+  else { stands(900);soundFx('crowd');await wait(1500) }
  }
 }
+/* 2.5D 블래스트번: 원근 분출 기둥 */
+function blast25(A,B,blue){
+ const cols=blue?['#1a3cff','#2a8cff','#7fd8ff','#e8fbff']:['#c81e00','#ff5a10','#ffb020','#fff0a0']
+ const P=Array.from({length:22},(_,i)=>{const a=i/22*Math.PI*2+Math.random()*.3,r=30+Math.random()*120;return{x:B.x+Math.cos(a)*r,y:B.y+28+Math.sin(a)*r*.38,d:r/150*.5+Math.random()*.15,w:14+Math.random()*16}}).sort((p,q)=>p.y-q.y)
+ return LFX.draw(1500,(t,c)=>{
+  const up=1/Math.max(.35,Math.cos(window.CUR_TILT||0))
+  const g=c.createRadialGradient(B.x,B.y+28,4,B.x,B.y+28,170);g.addColorStop(0,cols[3]+'cc');g.addColorStop(.4,cols[1]+'88');g.addColorStop(1,'#0000')
+  c.globalAlpha=Math.min(1,t*4)*(1-Math.max(0,t-.75)/.25);c.fillStyle=g;c.beginPath();c.ellipse(B.x,B.y+28,170,66,0,0,7);c.fill()
+  c.strokeStyle=cols[3];c.lineWidth=3;for(let i=0;i<9;i++){const a=i*.7;c.beginPath();c.moveTo(B.x,B.y+28);c.lineTo(B.x+Math.cos(a)*150*Math.min(1,t*3),B.y+28+Math.sin(a)*55*Math.min(1,t*3));c.stroke()}
+  for(const p of P){const k=Math.min(1,(t-p.d)*3);if(k<=0)continue
+   const depth=.7+(p.y-B.y)/180,h=(110+70*Math.sin(p.x))*depth*up*Math.sin(Math.min(1,k)*Math.PI/2)*(1-Math.max(0,t-.7)/.3),w=p.w*depth
+   const gg=c.createLinearGradient(0,p.y-h,0,p.y);gg.addColorStop(0,cols[1]+'00');gg.addColorStop(.25,cols[2]);gg.addColorStop(1,cols[0])
+   c.fillStyle=gg;c.beginPath();c.moveTo(p.x-w,p.y);c.quadraticCurveTo(p.x-w*.6+Math.sin(t*30+p.x)*5,p.y-h*.6,p.x,p.y-h);c.quadraticCurveTo(p.x+w*.6,p.y-h*.6,p.x+w,p.y);c.fill()
+   c.fillStyle=cols[3];c.fillRect(p.x-w*.18,p.y-h*.8,w*.36,h*.8)}
+  c.globalAlpha=1;if(Math.random()<.6)LFX.spray(B.x+(Math.random()-.5)*200,B.y+10,3,cols,{speed:5,size:8,life:26,dir:-Math.PI/2,spread:.5})
+ })
+}
+LIVE_FX.blastburn=async(a,d,A,B)=>{const blue=/x/i.test(a.form||'');const cs=blue?['#2a8cff','#7fd8ff','#fff']:['#ff5a10','#ffb020','#ffe080'];soundFx('fire');LFX.stream(A,B,cs,520,.2,12);await wait(380);soundFx('boom');await Promise.all([blast25(A,{x:d.x,y:d.y-30},blue),flashScreen(.45,700),camShake(18,900)])}
 </script>
 </body>
 </html>
