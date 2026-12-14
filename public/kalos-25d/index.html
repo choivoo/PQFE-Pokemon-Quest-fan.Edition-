@@ -1902,7 +1902,7 @@ async function start() {
   document.querySelectorAll('.mon,.ftext').forEach(e => e.remove());
   team[0] = G.trainers.ash.team.map(k => makeMon(0, k)); team[1] = G.trainers.alain.team.map(k => makeMon(1, k));
   mons[0] = mons[1] = null; renderHud(0); renderHud(1);
-  window.SPEED=1;$("#bSpeed").textContent="x1";window.SYNC=[];frozen=false;drawField("rock");$("#wx").className="";RIDE=false;window.FINCAM=null;EP=0;comIdx=0;window.CINE=false;window.CUTS_ON=false;clock=0;chapter=0;beat=-1;sequence=0;shot=sideline=bondGesture=null;CATCH=1;RUNNING=true;cam.tz=cam.z=.8;cam.focus=null;debt=0;
+  window.SPEED=window.BASE_SPEED||1.43;$("#bSpeed").textContent="x1";if(window.NOFILL===undefined)window.NOFILL=1;window.SYNC=[];frozen=false;drawField("rock");$("#wx").className="";RIDE=false;window.FINCAM=null;EP=0;comIdx=0;window.CINE=false;window.CUTS_ON=false;clock=0;chapter=0;beat=-1;sequence=0;shot=sideline=bondGesture=null;CATCH=1;RUNNING=true;cam.tz=cam.z=.8;cam.focus=null;debt=0;
   await prologue()
   cam.tz=1.25;await Promise.all([sendOut(0,"pikachu"),sendOut(1,"tyranitar")]);tag(1,"SAND STREAM!");cam.tz=1.2;banner("FIGHT!",1500);
   window.__T={loop:clock};{
@@ -1998,8 +1998,8 @@ function soundFx(id,pan=0){
  else{sound(950,6100,.23,.16);sound(2600,230,.31,.13,'noise',.12)}
 }
 function score(){
- if(!AC||muted||SPEED!==1)return
- const t=clock,F0=(window.__T&&window.__T.fin)||1e9,n=Math.floor(t*(t<16||t>=F0+26.2||window.CINE?3:(chapter===94||chapter>=225?5:4)*EP_TEMPO[EP]))
+ if(!AC||muted||SPEED>2)return
+ const t=clock,F0=(window.__T&&window.__T.fin)||1e9,n=Math.floor(AC.currentTime*(t<16||t>=F0+26.2||window.CINE?3:(chapter===94||chapter>=225?5:4)*EP_TEMPO[EP]))
  if(n===beat)return
  beat=n
  if(t>F0+11.2&&t<F0+26.2){
@@ -2796,7 +2796,18 @@ function groundFx(p,col,big){const f=(t,c)=>{const k=Math.min(1,t*1.6),a=(1-t)
   c.globalAlpha=a*.6;c.fillStyle='#000';for(let i=0;i<10;i++){const an=i*.63,r=20+70*k;c.fillRect(p.x+Math.cos(an)*r-3,p.y+Math.sin(an)*r-3,6,6)}};f.flat=true;return LFX.draw(900,f)}
 {const _lf=liveFx;liveFx=async function(a,d,id,B){const mv=(window.GAME&&GAME.moves[id])||{},col=TYPE_COL[mv.type]||'#ffffff',big=(mv.power||0)>=110
   const sh=t=>{};const p0={x:a.x,y:a.y+18};LFX.draw(500,Object.assign((t,c)=>{c.globalAlpha=.5*(1-t);c.fillStyle=col;c.beginPath();c.ellipse(p0.x,p0.y,50,50,0,0,7);c.fill()},{flat:true}))
+  if(big&&!window.CINE&&Math.random()<.7){const sd=mons.indexOf(a);if(sd>=0)await eyeCut(sd)}
   const r=await _lf(a,d,id,B);if(d&&d.x!=null)groundFx({x:d.x,y:d.y+18},col,big);return r}}
+/* 애니식 눈 클로즈업 컷: 큰 기술 직전 트레이너의 눈 + 집중선 */
+async function eyeCut(side,ms=650){
+ const d=layer(),f=face(side,false,false);d.style.zIndex=150;d.style.background=side?'#10203a':'#3a1010';d.style.overflow='hidden'
+ f.style.cssText='position:absolute;left:50%;top:50%;width:960px;height:960px;image-rendering:pixelated;transform:translate(-50%,-38%) scale(1.25)'
+ const sl=document.createElement('canvas');sl.width=960;sl.height=540;sl.style.cssText='position:absolute;inset:0;width:100%;height:100%'
+ d.append(f,sl);const c=sl.getContext('2d');soundFx('mega')
+ await tween(ms,t=>{c.clearRect(0,0,960,540);c.strokeStyle='#ffffffaa';for(let i=0;i<70;i++){const a=Math.random()*7,r=260+Math.random()*120;c.lineWidth=1+Math.random()*3;c.beginPath();c.moveTo(480+Math.cos(a)*r,270+Math.sin(a)*r);c.lineTo(480+Math.cos(a)*900,270+Math.sin(a)*900);c.stroke()}
+  f.style.transform='translate(-50%,-38%) scale('+(1.25+t*.12)+')';d.style.opacity=Math.min(1,t*8,(1-t)*8)})
+ d.remove()
+}
 /* 2.5D 블래스트번: 원근 분출 기둥 */
 function blast25(A,B,blue){
  const cols=blue?['#1a3cff','#2a8cff','#7fd8ff','#e8fbff']:['#c81e00','#ff5a10','#ffb020','#fff0a0']
