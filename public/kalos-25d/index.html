@@ -387,7 +387,7 @@ function makeFX(host) {
     for (let i = drawers.length - 1; i >= 0; i--) {
       const d = drawers[i], t = (now - d.t0) / d.dur;
       if (t >= 1) { drawers.splice(i, 1); d.res(); continue; }
-      ctx.save(); d.fn(Math.max(0, t), ctx); ctx.restore();
+      ctx.save();if(!d.fn.flat){const up=1/Math.max(.35,Math.cos(window.CUR_TILT||0)),M=typeof mons!=='undefined'?mons:[],my=M[0]&&M[1]?(M[0].y+M[1].y)/2:380;ctx.translate(0,my);ctx.scale(1,up);ctx.translate(0,-my)} d.fn(Math.max(0, t), ctx); ctx.restore();
     }
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.life -= sp();
@@ -1148,7 +1148,7 @@ function coachShot(side,seconds){
 function directCamera(dt,tx,ty){
  const t=clock,active=cam.z>.85?sat((cam.z-.85)*3):0
  let zoom=cam.z*(1+active*(.045+.04*Math.sin(t*1.3)))+shotPulse*.1
- const tiltK=Math.max(active,.8);let pitch=tiltK*(30+6*Math.sin(t*.62)),yaw=tiltK*(9*Math.sin(t*.37)+3*Math.cos(t*1.2))
+ const tiltK=Math.max(active,.8);let pitch=tiltK*(30+6*Math.sin(t*.62)),yaw=0
  let x=(480-tx)/cam.z,y=(270-ty)/cam.z
  ;[x,y,zoom,pitch,yaw]=trackShot(x,y,zoom,pitch,yaw)
  shotPulse*=.92
@@ -1160,17 +1160,18 @@ function directCamera(dt,tx,ty){
   zoom=mix(zoom,2.55+.4*p,k);pitch=mix(pitch,27,k);yaw=mix(yaw,(side?1:-1)*(16-25*p),k)
  }
  if(!sideline&&!air&&!window.FINCAM){ // 드론 시네마틱 카메라: 공중샷/정면샷/선회샷을 부드럽게 오간다
-  const SH=[[62,0,.78],[75,6,.78],[38,-35,1.15],[56,40,.9],[70,-12,1.25],[30,25,1.0]],L=9,i=Math.floor(t/L),f=easeIO(sat((t%L)/2.4))
-  const A=window.DF||SH[i%SH.length],B=window.DF||SH[(i+1)%SH.length],orb=8*Math.sin(t*.21)
+  const SH=[[38,0,1.22],[48,0,1.08],[34,0,1.32],[52,0,1.0],[42,0,1.38],[46,0,1.12]],L=9,i=Math.floor(t/L),f=easeIO(sat((t%L)/2.4))
+  const A=window.DF||SH[i%SH.length],B=window.DF||SH[(i+1)%SH.length],orb=0
   const dp=mix(A[0],B[0],f),dy=mix(A[1],B[1],f)+orb,dz=mix(A[2],B[2],f)
-  const w=.92;pitch=mix(pitch,dp+3*Math.sin(t*.9),w);yaw=mix(yaw,dy,w);zoom*=mix(1,dz*(1+.03*Math.sin(t*.7)),w)
-  y+=(pitch-40)*.9
+  const w=.92;pitch=mix(pitch,dp+3*Math.sin(t*.9),w);yaw=0;x+=40*Math.sin(t*.23);zoom*=mix(1,dz*(1+.03*Math.sin(t*.7)),w)
+  y+=(pitch-40)*.3
  }
  if(window.FINCAM){ // 피날레 2.5D 카메라: 두 포켓몬 주위를 크게 돌며 원근을 강조
   const p=clock-FINCAM.t,sw=FINCAM.swing?Math.exp(-(((clock-FINCAM.swing)/.6)**2)):0
   yaw=-30+58*easeIO(sat(p/15))+22*sw*Math.sin((clock-FINCAM.swing)*9);pitch=44+7*Math.sin(p*.45)-10*sw
   zoom*=1+.07*Math.sin(p*.8)+.18*sw
  }
+ yaw=0
  const rad=yaw*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),tilt=pitch*Math.PI/180;window.CUR_TILT=tilt;window.CAMV={x,y,zoom,pitch,yaw};drawDrone(pitch,yaw,t)
  const depth=1700
  world.style.transform='translate(480px,270px) perspective('+depth+'px) rotateX('+pitch+'deg) rotateZ('+yaw+'deg) scale('+zoom+') translate('+(-x)+'px,'+(-y)+'px)'
@@ -1187,7 +1188,7 @@ function directCamera(dt,tx,ty){
   m.body.style.rotate=(-yaw)+'deg';m.body.style.scale='1 '+(1/Math.cos(tilt))
   m.el.style.zIndex=25+Math.round(k*52)
  }
- for(const s of performers)s.parentNode.style.transform='translate(-50%,-100%) rotate('+(-yaw)+'deg) scaleY('+(1/Math.cos(tilt))+')'
+ for(const s of performers)s.parentNode.style.transform='translate(-50%,-100%) rotate('+(-yaw)+'deg) scale(.6,'+(.6/Math.cos(tilt))+')'
  renderLink()
 }
 function drawDrone(pitch,yaw,t){ // 필드와 동일한 원근 투영으로 그리는 2.5D 스타디움 (아래 바닥, 계단식 관중석, 위 하늘)
@@ -1198,8 +1199,8 @@ function drawDrone(pitch,yaw,t){ // 필드와 동일한 원근 투영으로 그�
  let g=c.createLinearGradient(0,Math.min(hz,540)-460,0,Math.min(hz,540));g.addColorStop(0,'#1d4fa8');g.addColorStop(.65,'#6fb8ef');g.addColorStop(1,'#e4f4ff');c.fillStyle=g;c.fillRect(0,0,W,H)
  c.fillStyle='#ffffffcc';for(let k=0;k<7;k++){const x=((k*211-V.yaw*9*.3+t*6)%1300+1300)%1300-170,y=hz-140-k*37%150;c.beginPath();c.ellipse(x,y,70,16,0,0,7);c.ellipse(x+40,y-8,46,14,0,0,7);c.fill()}
  if(hz<H){g=c.createLinearGradient(0,hz,0,H);g.addColorStop(0,'#9aa0aa');g.addColorStop(1,'#565a63');c.fillStyle=g;c.fillRect(0,Math.max(0,hz),W,H)}
- const CX=600,CY=380,RX=640,RY=430,N=64,T=9,q=[]
- const pt=(a,k)=>{const s=1+k*.075;return [CX+Math.cos(a)*RX*s,CY+Math.sin(a)*RY*s,k===T?k*30+60:k*30]}
+ const CX=600,CY=380,RX=650,RY=440,N=80,T=20,q=[]
+ const pt=(a,k)=>{const s=1+k*.11;return [CX+Math.cos(a)*RX*s,CY+Math.sin(a)*RY*s,k===T?k*52+120:k*52]}
  for(let i=0;i<N;i++){const a0=i/N*Math.PI*2,a1=(i+1)/N*Math.PI*2
   for(let k=0;k<T;k++){const A=[pt(a0,k),pt(a1,k),pt(a1,k+1),pt(a0,k+1)].map(v=>P(...v));if(A.some(v=>v[2]>D*.9))continue
    q.push([A,(A[0][2]+A[2][2])/2,k,i])}}
@@ -1383,7 +1384,7 @@ function drawField(kind) {
   const c = $('#bg').getContext('2d'), r = seeded(kind === 'rock' ? 7 : 11);
   const cx = F.cx / 2, cy = F.cy / 2, rx = F.rx / 2, ry = F.ry / 2;
   const inE = (x, y, ax, ay) => ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 <= 1;
-  c.fillStyle = '#20263a'; c.fillRect(0, 0, 600, 380);
+  c.clearRect(0, 0, 600, 380);
   // 관중석: 계단식 좌석 줄마다 사람 도트(머리+몸)를 앉히고, 지우(빨강)/알랭(파랑) 응원 구역과 깃발·조명탑
   const shirt = ['#e8c070', '#d85050', '#5080d0', '#f0f0f0', '#70c070', '#c070c0', '#f09040', '#3a4560', '#f0e060'];
   const skin = ['#f2c9a0', '#e0a878', '#c08858', '#f8dcc0'];
@@ -2767,6 +2768,15 @@ async function interlude(target){
   else { stands(900);soundFx('crowd');await wait(1500) }
  }
 }
+/* 모든 기술 2.5D: 지면 충격파·발광·그림자 (바닥 평면에 그려 원근을 따른다) */
+const TYPE_COL={fire:'#ff7a20',water:'#3aa8ff',electric:'#ffe040',grass:'#5cd65c',ice:'#9ff0ff',dark:'#7a5cff',steel:'#c8d4e8',flying:'#bfe0ff',dragon:'#8a6cff',rock:'#c8a060',ground:'#c89040',fighting:'#ff6040',psychic:'#ff70c0',normal:'#ffffff',poison:'#c060e0',bug:'#a0d040',ghost:'#8060c0',fairy:'#ffb0e0'}
+function groundFx(p,col,big){const f=(t,c)=>{const k=Math.min(1,t*1.6),a=(1-t)
+  const g=c.createRadialGradient(p.x,p.y,2,p.x,p.y,90*(big?1.8:1));g.addColorStop(0,col+'cc');g.addColorStop(1,col+'00');c.globalAlpha=a;c.fillStyle=g;c.beginPath();c.ellipse(p.x,p.y,110*(big?1.8:1),110*(big?1.8:1),0,0,7);c.fill()
+  c.strokeStyle=col;for(let i=0;i<3;i++){const r=(30+i*40)*k*(big?1.7:1);c.lineWidth=6-i*1.5;c.globalAlpha=a*(1-i*.25);c.beginPath();c.ellipse(p.x,p.y,r,r,0,0,7);c.stroke()}
+  c.globalAlpha=a*.6;c.fillStyle='#000';for(let i=0;i<10;i++){const an=i*.63,r=20+70*k;c.fillRect(p.x+Math.cos(an)*r-3,p.y+Math.sin(an)*r-3,6,6)}};f.flat=true;return LFX.draw(900,f)}
+{const _lf=liveFx;liveFx=async function(a,d,id,B){const mv=(window.GAME&&GAME.moves[id])||{},col=TYPE_COL[mv.type]||'#ffffff',big=(mv.power||0)>=110
+  const sh=t=>{};const p0={x:a.x,y:a.y+18};LFX.draw(500,Object.assign((t,c)=>{c.globalAlpha=.5*(1-t);c.fillStyle=col;c.beginPath();c.ellipse(p0.x,p0.y,50,50,0,0,7);c.fill()},{flat:true}))
+  const r=await _lf(a,d,id,B);if(d&&d.x!=null)groundFx({x:d.x,y:d.y+18},col,big);return r}}
 /* 2.5D 블래스트번: 원근 분출 기둥 */
 function blast25(A,B,blue){
  const cols=blue?['#1a3cff','#2a8cff','#7fd8ff','#e8fbff']:['#c81e00','#ff5a10','#ffb020','#fff0a0']
