@@ -168,7 +168,7 @@ body{font-weight:900}
 <body><noscript style="position:fixed;z-index:999;background:#101426;color:white;padding:30px">브라우저에서 파일을 열거나 함께 제공한 MP4를 재생해 주세요.</noscript>
 <div id="wrap">
   <div id="stage">
-    <div id="world"><canvas id="bg" width="600" height="380"></canvas></div>
+    <canvas id="drone" width="960" height="540" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="world"><canvas id="bg" width="600" height="380"></canvas></div>
     <div id="wx"></div>
     <div class="hud l" id="hud0"></div><div class="hud r" id="hud1"></div>
     <div id="clock">0:00</div>
@@ -1159,12 +1159,19 @@ function directCamera(dt,tx,ty){
   x=mix(x,TRAINER[side].x+(side?-23:23),k);y=mix(y,TRAINER[side].y-72,k)
   zoom=mix(zoom,2.55+.4*p,k);pitch=mix(pitch,27,k);yaw=mix(yaw,(side?1:-1)*(16-25*p),k)
  }
+ if(!sideline&&!air&&!window.FINCAM){ // 드론 시네마틱 카메라: 공중샷/정면샷/선회샷을 부드럽게 오간다
+  const SH=[[62,0,.78],[75,6,.78],[38,-35,1.15],[56,40,.9],[70,-12,1.25],[30,25,1.0]],L=9,i=Math.floor(t/L),f=easeIO(sat((t%L)/2.4))
+  const A=window.DF||SH[i%SH.length],B=window.DF||SH[(i+1)%SH.length],orb=8*Math.sin(t*.21)
+  const dp=mix(A[0],B[0],f),dy=mix(A[1],B[1],f)+orb,dz=mix(A[2],B[2],f)
+  const w=.92;pitch=mix(pitch,dp+3*Math.sin(t*.9),w);yaw=mix(yaw,dy,w);zoom*=mix(1,dz*(1+.03*Math.sin(t*.7)),w)
+  y+=(pitch-40)*.9
+ }
  if(window.FINCAM){ // 피날레 2.5D 카메라: 두 포켓몬 주위를 크게 돌며 원근을 강조
   const p=clock-FINCAM.t,sw=FINCAM.swing?Math.exp(-(((clock-FINCAM.swing)/.6)**2)):0
   yaw=-30+58*easeIO(sat(p/15))+22*sw*Math.sin((clock-FINCAM.swing)*9);pitch=44+7*Math.sin(p*.45)-10*sw
   zoom*=1+.07*Math.sin(p*.8)+.18*sw
  }
- const rad=yaw*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),tilt=pitch*Math.PI/180;window.CUR_TILT=tilt
+ const rad=yaw*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),tilt=pitch*Math.PI/180;window.CUR_TILT=tilt;drawDrone(pitch,yaw,t)
  const depth=1700
  world.style.transform='translate(480px,270px) perspective('+depth+'px) rotateX('+pitch+'deg) rotateZ('+yaw+'deg) scale('+zoom+') translate('+(-x)+'px,'+(-y)+'px)'
  // The ground uses a perspective matrix. Each vertical sprite gets the same
@@ -1182,6 +1189,22 @@ function directCamera(dt,tx,ty){
  }
  for(const s of performers)s.parentNode.style.transform='translate(-50%,-100%) rotate('+(-yaw)+'deg) scaleY('+(1/Math.cos(tilt))+')'
  renderLink()
+}
+function drawDrone(pitch,yaw,t){ // 배경: 맨 아래 바닥, 그 위 스타디움 외벽, 그 위 하늘
+ const cv=document.getElementById('drone');if(!cv)return;const c=cv.getContext('2d'),W=960,H=540
+ const hz=170+(pitch-73)*11,px=-yaw*9
+ let g=c.createLinearGradient(0,hz-420,0,hz);g.addColorStop(0,'#1d4fa8');g.addColorStop(.6,'#6fb8ef');g.addColorStop(1,'#dff2ff');c.fillStyle=g;c.fillRect(0,0,W,Math.max(0,hz))
+ c.fillStyle='#ffffffcc';for(let k=0;k<7;k++){const x=((k*211+px*.3+t*6)%1300+1300)%1300-170,y=hz-260+k*29%120;c.beginPath();c.ellipse(x,y,70,16,0,0,7);c.ellipse(x+40,y-8,46,14,0,0,7);c.fill()}
+ g=c.createLinearGradient(0,hz,0,H);g.addColorStop(0,'#8a8f98');g.addColorStop(1,'#4a4d55');c.fillStyle=g;c.fillRect(0,hz,W,H-hz)
+ c.strokeStyle='#ffffff22';c.lineWidth=2;for(let k=-20;k<=20;k++){c.beginPath();c.moveTo(480+px*.6+k*40,hz);c.lineTo(480+px*1.6+k*260,H);c.stroke()}
+ for(let k=1;k<14;k++){const y=hz+(H-hz)*(k/14)**2;c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}
+ // 스타디움 외벽(바닥 위에 선 원형 경기장 정면)
+ const sx=480+px*.6,sw=620,top=hz-90
+ c.fillStyle='#3b4258';c.beginPath();c.ellipse(sx,hz+12,sw,46,0,0,7);c.fill()
+ c.fillStyle='#596480';c.fillRect(sx-sw,top,sw*2,hz-top+12)
+ c.fillStyle='#8792ad';for(let k=-30;k<=30;k++){c.fillRect(sx+k*20-6,top+10,12,26);c.fillRect(sx+k*20-6,top+48,12,18)}
+ c.fillStyle='#e8ecf5';c.fillRect(sx-sw,top-6,sw*2,8)
+ for(let k=-6;k<=6;k++){c.fillStyle=['#e24b4b','#3c7be8','#f5c542'][(k+9)%3];c.fillRect(sx+k*100,top-44,3,40);c.beginPath();c.moveTo(sx+k*100+3,top-44);c.lineTo(sx+k*100+30+6*Math.sin(t*4+k),top-36);c.lineTo(sx+k*100+3,top-28);c.fill()}
 }
 function renderLink(){
  const link=document.getElementById('link')
