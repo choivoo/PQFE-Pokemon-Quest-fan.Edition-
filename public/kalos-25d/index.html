@@ -1369,7 +1369,7 @@ function beep(f = 440, d = .08, type = 'square', v = .04) {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v;
-    o.connect(g); g.connect(AC.destination); o.start(); g.gain.exponentialRampToValueAtTime(1e-4, AC.currentTime + d); o.stop(AC.currentTime + d);
+    o.connect(g); g.connect(BUS()); o.start(); g.gain.exponentialRampToValueAtTime(1e-4, AC.currentTime + d); o.stop(AC.currentTime + d);
   } catch (e) {disableAudio()}
 }
 
@@ -1941,6 +1941,18 @@ const audioKey=(name,cb)=>{
 }
 audioKey('효과음',()=>fxMuted=!fxMuted)
 audioKey('BGM',()=>muted=!muted)
+let BUSN=null
+function BUS(){ // 마스터 버스: 컴프레서 + 홀 리버브 + 프레젠스 EQ
+ if(BUSN&&BUSN.ctx===AC)return BUSN.in
+ const inp=AC.createGain(),comp=AC.createDynamicsCompressor(),shelf=AC.createBiquadFilter(),low=AC.createBiquadFilter(),wet=AC.createGain(),dry=AC.createGain(),conv=AC.createConvolver(),out=AC.createGain()
+ comp.threshold.value=-18;comp.knee.value=12;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.2
+ shelf.type='highshelf';shelf.frequency.value=5200;shelf.gain.value=3;low.type='lowshelf';low.frequency.value=120;low.gain.value=4
+ const len=AC.sampleRate*2.2,ir=AC.createBuffer(2,len,AC.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)*(i<AC.sampleRate*.012?0:1)}
+ conv.buffer=ir;wet.gain.value=.22;dry.gain.value=.9;out.gain.value=1.25
+ inp.connect(low);low.connect(shelf);shelf.connect(dry);shelf.connect(conv);conv.connect(wet);dry.connect(comp);wet.connect(comp);comp.connect(out);out.connect(AC.destination)
+ if(window.REC_DEST)out.connect(window.REC_DEST(AC))
+ BUSN={ctx:AC,in:inp};return inp
+}
 function synthVoice(f,end,seconds,volume,wave='sine',delay=0,pan=0){
  if(!AC||AC.state==='closed')return
  const t=AC.currentTime+delay,node=wave==='noise'?AC.createBufferSource():AC.createOscillator()
@@ -1958,7 +1970,9 @@ function synthVoice(f,end,seconds,volume,wave='sine',delay=0,pan=0){
  hz.setValueAtTime(f,t);hz.exponentialRampToValueAtTime(Math.max(10,end),t+seconds)
  gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(volume,t+Math.min(.04,seconds*.12));gain.gain.exponentialRampToValueAtTime(.0001,t+seconds)
  node.connect(filter);filter.connect(gain)
- if(pan&&AC.createStereoPanner){const st=AC.createStereoPanner();st.pan.value=pan;gain.connect(st);st.connect(AC.destination)}else gain.connect(AC.destination)
+ if(wave!=='noise'&&wave!=='sine'&&seconds>.12){const o2=AC.createOscillator();o2.type=wave;o2.detune.value=wave==='sawtooth'?11:7;o2.frequency.setValueAtTime(f,t);o2.frequency.exponentialRampToValueAtTime(Math.max(10,end),t+seconds);const g2=AC.createGain();g2.gain.value=.55;o2.connect(g2);g2.connect(filter);o2.start(t);o2.stop(t+seconds+.01)
+  if(wave==='sawtooth'){filter.frequency.setValueAtTime(600,t);filter.frequency.linearRampToValueAtTime(2600,t+Math.min(.08,seconds*.3));filter.frequency.exponentialRampToValueAtTime(900,t+seconds)}}
+ if(pan&&AC.createStereoPanner){const st=AC.createStereoPanner();st.pan.value=pan;gain.connect(st);st.connect(BUS())}else gain.connect(BUS())
  node.start(t);node.stop(t+seconds+.01)
 }
 function soundFx(id,pan=0){
@@ -2014,6 +2028,12 @@ function score(){
  if(EP>=3&&step%8===6)voice(62,40,.35,.09,'sine')
  if(EP===4&&step===15)voice(hz(root+24),hz(root+24),.5,.015,'square',0,.3)
  if(bar%4!==3&&step%4===0){voice(f,f*.998,.95,.023,'sawtooth');voice(f*2,f*2,.7,.013,'sine',.05,.22)}
+ // 포켓몬 배틀풍 편곡 레이어: 현 오스티나토, 브라스 스탭, 스네어 롤, 심벌
+ {const os=[0,7,12,7,0,7,15,7][step%8];const of=hz(root+os);voice(of,of,.12,.012,'square',0,step%2?.35:-.35)}
+ if(step===0||step===6||step===10){for(const n of [0,third,7])voice(hz(root+12+n),hz(root+12+n)*.995,.28,.016,'sawtooth',0,(n-3)*.08)}
+ if(bar%4===3&&step>=12){voice(2400,900,.09,.05+.012*(step-12),'noise',0,0)}
+ if(bar%4===0&&step===0){voice(8000,3000,1.6,.05,'noise',0,.2);voice(70,38,.6,.2,'sine')}
+ if(step===4||step===12){voice(190,90,.2,.09,'triangle');voice(3200,1500,.16,.06,'noise')}
 }
 document.addEventListener('visibilitychange',()=>{if(!PAUSED)audioState(document.hidden)})
 function voice(...args){
