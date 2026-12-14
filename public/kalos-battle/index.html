@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>칼로스리그 결승 — 지우 VS 알랭</title>
+<style>
+  :root { --ink:#1a1c2c; --paper:#f6f2e4; --red:#d8322a; --blue:#2a7ad8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#15161f; color:var(--ink); font-family:"Courier New",monospace; font-weight:bold;
+         display:flex; justify-content:center; align-items:center; min-height:100vh; }
+  #game { width:min(98vw,720px); background:var(--paper); border:6px solid var(--ink); border-radius:8px; position:relative; overflow:hidden; user-select:none; }
+
+  /* ---------- 경기장 ---------- */
+  #arena { position:relative; height:min(66vw,440px); overflow:hidden; border-bottom:6px solid var(--ink);
+    background:
+      radial-gradient(ellipse at 50% 62%, transparent 0 30%, rgba(255,255,255,.0) 30%),
+      repeating-linear-gradient(90deg, #5fae4c 0 40px, #57a345 40px 80px);
+  }
+  #arena::before { content:""; position:absolute; inset:10% 6% 6% 6%; border:4px solid rgba(255,255,255,.75); border-radius:6px; }
+  #arena::after  { content:""; position:absolute; left:50%; top:50%; width:22%; aspect-ratio:1; transform:translate(-50%,-40%);
+                   border:4px solid rgba(255,255,255,.75); border-radius:50%; }
+  #crowd { position:absolute; left:0; right:0; top:0; height:10%; z-index:1;
+           background:repeating-linear-gradient(90deg,#3b3f5c 0 6px,#e0b040 6px 9px,#3b3f5c 9px 14px,#c04848 14px 17px,#3b3f5c 17px 22px,#4888c8 22px 25px); }
+  .shadow { position:absolute; width:26%; height:7%; background:rgba(0,0,0,.25); border-radius:50%; z-index:1; }
+  #sh-enemy { right:12%; top:43%; } #sh-player { left:9%; top:90%; }
+  .sprite { position:absolute; z-index:2; display:flex; justify-content:center; align-items:flex-end; }
+  .sprite img { width:100%; image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
+  #spr-enemy  { right:11%; top:4%;  width:28%; }
+  #spr-player { left:6%;  top:36%; width:34%; }
+  .dmg { position:absolute; font-size:22px; color:#fff; z-index:9; pointer-events:none; animation:floatUp .9s ease-out forwards;
+         text-shadow:2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000; }
+  .dmg.crit { color:#ffd23f; font-size:28px; } .dmg.heal { color:#7dff8a; }
+  @keyframes floatUp { from{transform:translateY(0);opacity:1} to{transform:translateY(-44px);opacity:0} }
+  .particle { position:absolute; width:10px; height:10px; z-index:8; pointer-events:none; }
+
+  /* ---------- HP 박스 ---------- */
+  .hpbox { position:absolute; width:46%; background:var(--paper); border:4px solid var(--ink); border-radius:6px; padding:4px 8px; font-size:13px; z-index:6; }
+  #box-enemy  { left:2%;  top:12%; border-left:10px solid var(--c,var(--blue)); }
+  #box-player { right:2%; top:64%; border-right:10px solid var(--c,var(--red)); }
+  .hpbox .row { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .hpbar { height:10px; background:#444; border:2px solid var(--ink); border-radius:5px; margin-top:3px; overflow:hidden; }
+  .hpfill { height:100%; width:100%; background:#3ecf5a; transition:width .7s linear, background .3s; }
+  .hpnum { text-align:right; font-size:12px; margin-top:2px; min-height:14px; }
+  .badge { font-size:10px; padding:1px 4px; border-radius:3px; color:#fff; margin-left:4px; }
+  .badge.brn{background:#e8541e} .badge.par{background:#c9a400} .badge.frz{background:#46b4d8}
+  .balls { font-size:11px; letter-spacing:1px; color:#c33; } .balls .x { color:#999; }
+  .stg { font-size:10px; color:#555; } .tname { font-size:11px; color:var(--c); }
+
+  /* ---------- 하단 UI ---------- */
+  #ui { min-height:150px; display:flex; }
+  #msg { flex:1; padding:12px 14px; font-size:16px; line-height:1.5; white-space:pre-line; }
+  #menu { width:60%; display:none; grid-template-columns:1fr 1fr; gap:6px; padding:8px; background:#e2dbc0; border-left:6px solid var(--ink); }
+  #menu.show { display:grid; }
+  #menu button { font:inherit; font-size:14px; background:#fff; border:3px solid var(--ink); border-radius:6px; cursor:pointer; padding:5px; text-align:left; line-height:1.25; }
+  #menu button:hover:not(:disabled) { background:#ffe27a; }
+  #menu button:disabled { opacity:.4; cursor:not-allowed; }
+  #menu button.wide { grid-column:span 2; text-align:center; }
+  #menu button.mega { background:linear-gradient(90deg,#f6a,#fd5,#6df,#b8f); }
+  #menu button.mega.on { outline:4px solid #ff2d7a; }
+  .t { font-size:10px; display:inline-block; color:#fff; padding:0 4px; border-radius:3px; margin-right:4px; }
+  .pp { font-size:11px; color:#555; display:block; }
+
+  /* ---------- 파티 패널 ---------- */
+  #party { position:absolute; inset:0; background:rgba(20,22,34,.95); z-index:30; display:none; flex-direction:column; padding:10px; gap:6px; color:#fff; }
+  #party.show { display:flex; }
+  #party h3 { margin:2px 0 4px; font-size:16px; }
+  #plist { display:grid; grid-template-columns:1fr 1fr; gap:6px; flex:1; }
+  .pm { background:var(--paper); color:var(--ink); border:3px solid #fff; border-radius:8px; display:flex; align-items:center; gap:6px; padding:4px 6px; cursor:pointer; font-size:12px; }
+  .pm img { width:56px; height:56px; image-rendering:pixelated; flex:none; }
+  .pm .info { flex:1; }
+  .pm.dis { opacity:.45; cursor:not-allowed; } .pm.cur { border-color:#ffd23f; }
+  .pm:hover:not(.dis) { border-color:#ffd23f; }
+  #pcancel { font:inherit; padding:8px; border:3px solid #fff; border-radius:6px; background:#555; color:#fff; cursor:pointer; }
+
+  /* ---------- VS / 결과 화면 ---------- */
+  #overlay { position:absolute; inset:0; z-index:40; display:flex; flex-direction:column; }
+  #overlay.hide { display:none; }
+  #vs { flex:1; display:flex; position:relative; }
+  .half { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:10px; color:#fff; }
+  .half.ash { background:linear-gradient(160deg,#ef5a48,#b0201a); clip-path:polygon(0 0,100% 0,88% 100%,0 100%); margin-right:-6%; }
+  .half.alain { background:linear-gradient(160deg,#4a9af0,#1a4ea8); clip-path:polygon(12% 0,100% 0,100% 100%,0 100%); margin-left:-6%; }
+  .half h2 { margin:0; font-size:30px; text-shadow:3px 3px 0 #000; letter-spacing:2px; }
+  .icons { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; }
+  .icons img { width:64px; height:64px; image-rendering:pixelated; filter:drop-shadow(2px 2px 0 rgba(0,0,0,.4)); }
+  .half button { font:inherit; font-size:14px; padding:8px 14px; border:3px solid #fff; border-radius:8px; background:rgba(0,0,0,.35); color:#fff; cursor:pointer; }
+  .half button:hover { background:#ffd23f; color:var(--ink); }
+  #vsmark { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%) rotate(-8deg); font-size:52px; color:#ffd23f;
+            text-shadow:4px 4px 0 #000,-3px -3px 0 #000; z-index:2; pointer-events:none; }
+  #title { text-align:center; background:var(--ink); color:#ffd23f; padding:8px; font-size:16px; }
+  #result { display:none; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:16px; background:rgba(20,22,34,.92); }
+  #banner { width:100%; text-align:center; font-size:52px; color:#fff; padding:14px 0; text-shadow:4px 4px 0 #000; letter-spacing:3px; }
+  #again { font:inherit; font-size:16px; padding:10px 22px; border:4px solid #fff; background:#ffd23f; border-radius:8px; cursor:pointer; }
+  .credit { font-size:10px; color:#aaa; text-align:center; padding:4px; background:var(--ink); }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="arena">
+    <div id="crowd"></div>
+    <div class="shadow" id="sh-enemy"></div>
+    <div class="shadow" id="sh-player"></div>
+    <div class="sprite" id="spr-enemy"><img alt=""></div>
+    <div class="sprite" id="spr-player"><img alt=""></div>
+    <div class="hpbox" id="box-enemy"></div>
+    <div class="hpbox" id="box-player"></div>
+  </div>
+  <div id="ui"><div id="msg"></div><div id="menu"></div></div>
+
+  <div id="party"><h3 id="ptitle"></h3><div id="plist"></div><button id="pcancel">취소</button></div>
+
+  <div id="overlay">
+    <div id="title">포켓몬리그 칼로스대회 — 결승전</div>
+    <div id="vs">
+      <div class="half ash"><h2>ASH</h2><div class="icons" id="ic-ash"></div><button data-side="ash">지우로 플레이</button></div>
+      <div class="half alain"><h2>ALAIN</h2><div class="icons" id="ic-alain"></div><button data-side="alain">알랭으로 플레이</button></div>
+      <div id="vsmark">VS</div>
+    </div>
+    <div id="result"><div id="banner"></div><button id="again">다시 하기</button></div>
+    <div class="credit">Fan-made, 개인 감상용 · Pokémon © Nintendo / Creatures / GAME FREAK · Sprites: PokeAPI</div>
+  </div>
+</div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+</body>
+</html>
