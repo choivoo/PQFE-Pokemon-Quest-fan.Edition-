@@ -1903,7 +1903,7 @@ async function start() {
   team[0] = G.trainers.ash.team.map(k => makeMon(0, k)); team[1] = G.trainers.alain.team.map(k => makeMon(1, k));
   mons[0] = mons[1] = null; renderHud(0); renderHud(1);
   window.SPEED=1;$("#bSpeed").textContent="x1";window.SYNC=[];frozen=false;drawField("rock");$("#wx").className="";RIDE=false;window.FINCAM=null;EP=0;comIdx=0;window.CINE=false;window.CUTS_ON=false;clock=0;chapter=0;beat=-1;sequence=0;shot=sideline=bondGesture=null;CATCH=1;RUNNING=true;cam.tz=cam.z=.8;cam.focus=null;debt=0;
-  await prologue();await episodeIntro(0)
+  await prologue()
   cam.tz=1.25;await Promise.all([sendOut(0,"pikachu"),sendOut(1,"tyranitar")]);tag(1,"SAND STREAM!");cam.tz=1.2;banner("FIGHT!",1500);
   window.__T={loop:clock};{
    const MAIN=EV.slice(7),NI=MAIN.findIndex(e=>e.t==="finish"),N=NI<0?MAIN.length:NI
@@ -1911,10 +1911,10 @@ async function start() {
    for(let i=0;i<N;i++){const e=MAIN[i];if(e.t==='at'&&EPISODES[ep].endAt===e.at)ep++;if(e.t==='mv'||e.t==='clash')cnt[ep]++}
    let m=0
    for(let i=0;i<N;i++){const e=MAIN[i]
-    if(e.t==='at'&&EPISODES[EP].endAt===e.at){await episodeOutro(EP);EP++;m=0;await episodeIntro(EP)}
+    if(e.t==='at'&&EPISODES[EP].endAt===e.at)EP++
     if(e.t==='mv')LAST={a:mons[e.by],d:mons[1-e.by],move:e.move}
     await run(e)
-    if(e.t==="mv"||e.t==="clash"){const k=EP,s0=k?k*EP_LEN+INTRO:window.__T.loop,e0=(k+1)*EP_LEN-(k===4?FIN_LEN:OUTRO);await interlude(s0+(++m)/Math.max(1,cnt[k])*(e0-s0))}
+    if(e.t==="mv"||e.t==="clash"){const s0=window.__T.loop,e0=TOTAL_LEN-FIN_LEN,tot=cnt.reduce((a,b)=>a+b,0);await interlude(s0+(++m)/Math.max(1,tot)*(e0-s0))}
    }}
   window.__T.fin=clock;beats[4][0]=clock;beats[4][1]=clock+13;window.CUTS_ON=true;
   await finale()
@@ -2647,7 +2647,7 @@ function xyzCuts(){
 }
 </script><script>
 /* ===== 5화 넷플릭스식 에피소드 구성 (화당 20분, 총 100분) ===== */
-var EP=0,EP_LEN=1200,INTRO=38,OUTRO=56,TOTAL_LEN=EP_LEN*5,FIN_LEN=window.FIN_LEN_OVERRIDE||51,LAST=null
+var EP=0,EP_LEN=1200,INTRO=38,OUTRO=56,TOTAL_LEN=1800,FIN_LEN=window.FIN_LEN_OVERRIDE||51,LAST=null
 var EP_KEY=[0,2,-3,5,-2],EP_TEMPO=[1,1.05,1.1,1.16,1.24],EP_WAVE=['triangle','square','sawtooth','triangle','sawtooth'],EP_PITCH=[1,1.06,.93,1.12,.88]
 const EPISODES=[
  {endAt:50.5,title:'모래바람 속의 개막',tag:'Sandstorm Opening',color:'#e0a040',
