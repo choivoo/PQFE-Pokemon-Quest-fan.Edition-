@@ -48,6 +48,15 @@
            border:2px solid var(--ink); border-radius:6px; background:#ffd23f; cursor:pointer; }
   #replayBtn { font:inherit; font-size:16px; padding:10px; border:0; background:#ffd23f; color:var(--ink); cursor:pointer; }
   #replayBtn:hover { background:#fff; }
+  #fxc { position:absolute; inset:0; width:100%; height:100%; z-index:5; pointer-events:none; image-rendering:pixelated; }
+  .talk { position:absolute; z-index:15; display:flex; align-items:center; gap:8px; max-width:62%; background:#fff; color:var(--ink);
+          border:3px solid var(--ink); border-left:8px solid var(--c); border-radius:10px; padding:5px 10px 5px 5px; font-size:13px; line-height:1.35;
+          box-shadow:3px 3px 0 rgba(0,0,0,.35); animation:pop .18s ease-out; }
+  .talk canvas { width:44px; height:44px; image-rendering:pixelated; background:var(--c); border:2px solid var(--ink); border-radius:6px; flex:none; }
+  .talk b { display:block; font-size:11px; color:var(--c); }
+  .talk.player { left:2%; bottom:3%; } .talk.enemy { right:2%; top:46%; flex-direction:row-reverse; border-left:3px solid var(--ink); border-right:8px solid var(--c); padding:5px 5px 5px 10px; text-align:right; }
+  @keyframes pop { from{transform:scale(.6);opacity:0} to{transform:scale(1);opacity:1} }
+  #cutin .cport { height:100%; image-rendering:pixelated; border:3px solid #fff; background:rgba(0,0,0,.25); }
   .shadow { position:absolute; width:26%; height:7%; background:rgba(0,0,0,.25); border-radius:50%; z-index:1; }
   #sh-enemy { right:12%; top:43%; } #sh-player { left:9%; top:90%; }
   .sprite { position:absolute; z-index:2; display:flex; justify-content:center; align-items:flex-end; }
@@ -153,6 +162,9 @@
 </div>
 <script src="data.js"></script>
 <script src="engine.js"></script>
+<script src="fxcore.js"></script>
+<script src="fx.js"></script>
+<script src="script.js"></script>
 <script src="replay.js"></script>
 </body>
 </html>

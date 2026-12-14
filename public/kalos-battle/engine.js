@@ -206,29 +206,33 @@ async function doMove(s, a) {
 
   const m = mv(me, a.slot.id);
   if (a.slot.pp !== Infinity) a.slot.pp--;
+  command(s, a.slot.id);
   await say(`${me.name}의 ${m.name}!`, 250); beep(330, .1);
 
-  if (m.cat === 'status' && m.target !== 'foe') { await applyFx(s, m, 0); return; }
+  if (m.cat === 'status' && m.target !== 'foe') { await moveFx(s, ts, a.slot.id); await applyFx(s, m, 0); return; }
   if (tg.protect) { await say(`${tg.name}은(는) 공격으로부터 몸을 지켰다!`); return; }
   if (m.cat === 'status') {
-    if (m.acc != null && rnd() * 100 >= m.acc) { await say(`${tg.name}에게는 맞지 않았다!`); return; }
+    await moveFx(s, ts, a.slot.id);
+    if (m.acc != null && rnd() * 100 >= m.acc) { await dodge(ts); await say(`${tg.name}에게는 맞지 않았다!`); return; }
     await applyFx(s, m, 0, true); return;
   }
   if (m.ohko) {
-    if (rnd() * 100 >= m.acc) { await say(`${tg.name}에게는 맞지 않았다!`); return; }
-    await lunge(s); const from = tg.hp; tg.hp = 0; burst(ts, '#fff', 20); arenaShake();
+    await moveFx(s, ts, a.slot.id);
+    if (rnd() * 100 >= m.acc) { await dodge(ts); await say(`${tg.name}에게는 맞지 않았다!`); return; }
+    const from = tg.hp; tg.hp = 0; burst(ts, '#fff', 20); arenaShake();
     await Promise.all([shake(ts, true), animHp(ts, from)]); await say('일격필살!'); S.koBy = me; return;
   }
   if (m.bide) {
     if (!me.taken) { await say('그러나 실패했다!'); return; }
     await say(`${me.name}의 참았던 힘이 풀려났다!`, 300);
-    await lunge(s); const d = me.taken * 2; me.taken = 0; const from = tg.hp; tg.hp = Math.max(0, tg.hp - d);
+    await moveFx(s, ts, 'guillotine'); const d = me.taken * 2; me.taken = 0; const from = tg.hp; tg.hp = Math.max(0, tg.hp - d);
     burst(ts, '#fff', 16); floatTxt(ts, `-${from - tg.hp}`); await Promise.all([shake(ts, true), animHp(ts, from)]);
     if (tg.hp <= 0) S.koBy = me; return;
   }
   if (tg.hp <= 0) { await say('그러나 상대가 없다!'); return; }
 
   if (m.acc != null && rnd() * 100 >= m.acc * stgAcc(me.stages.acc - tg.stages.eva)) {
+    await moveFx(s, ts, a.slot.id); await dodge(ts);
     await say(`${tg.name}에게는 맞지 않았다!`);
     if (m.crash) {
       const from = me.hp; me.hp = Math.max(0, me.hp - Math.floor(me.maxHp / 2));
@@ -238,7 +242,7 @@ async function doMove(s, a) {
   }
   if (totalEff(m, tg) === 0) { await say(`${tg.name}에게는 효과가 없는 것 같다...`); return; }
 
-  await lunge(s);
+  await moveFx(s, ts, a.slot.id);
   const n = hitCount(m); let total = 0, e = 1, hits = 0;
   for (let i = 0; i < n && tg.hp > 0; i++) {
     const crit = rnd() < critChance(m.crit);
@@ -316,12 +320,14 @@ async function doSwitch(s, idx) {
   Object.assign(old, { stages:freshStages(), flinch:false, recharge:false, confused:0, protect:false, protectChain:0, taken:0 });
   s.active = idx; showSprite(s); renderBox(s);
   beep(660, .08); await sendOut(s);
+  talk(s, line(s, 'send'), 1400, false);
   await say(s.ai ? `${s.t.name}은(는) ${act(s).name}을(를) 내보냈다!` : `가랏! ${act(s).name}!`, 400);
   await onEntry(s);
 }
 
 async function megaEvolve(s) {
   const m = act(s); s.megaUsed = true;
+  await cutin(s, line(s, 'mega'), 1500, true);
   await say(`${m.name}의 메가스톤과\n${s.t.name}의 키스톤이 반응했다!`, 400);
   await transformFx(s, ['#ff6ad5', '#ffe45a', '#6ae1ff', '#b98aff']);
   applyForm(m, m.data.mega); showSprite(s); renderBox(s); arenaShake();
@@ -329,7 +335,8 @@ async function megaEvolve(s) {
 }
 async function battleBond(m) {
   const s = sideOf(m);
-  await say(`${m.name}은(는) 상대를 쓰러뜨려\n${s.t.name}와(과)의 유대가 깊어졌다!`, 400);
+  await cutin(s, line(s, 'bond'), 1500, true);
+  await say(`${s.t.name}와(과) ${m.name}의 마음이 하나가 되었다!`, 400);
   await transformFx(s, ['#3a86e0', '#9fe0ff', '#ffffff', '#d8322a']);
   applyForm(m, m.data.battleBond); showSprite(s); renderBox(s); arenaShake();
   await say(`${m.name}(으)로 변신했다!!`, 900);
@@ -359,6 +366,7 @@ async function processFaints() {
     if (m.hp <= 0 && !m.fainted) {
       m.fainted = true; m.status = null; beep(120, .5, 'triangle', .1);
       await faintAnim(s); renderBox(s); await say(`${m.name}은(는) 쓰러졌다!`, 600);
+      if (alive(s).length) await talk(s, line(s, 'faint', m), 1300);
     }
   }
   const k = S.koBy; S.koBy = null;
@@ -551,6 +559,8 @@ async function startBattle(playerKey) {
   $('#box-player').innerHTML = ''; $('#box-enemy').innerHTML = '';
   await say('포켓몬리그 칼로스대회 결승전!', 500);
   await say(`${E().t.name}이(가) 승부를 걸어왔다!`, 400);
+  await talk(E(), line(E(), 'intro'), 2200);
+  await talk(P(), line(P(), 'intro'), 2200);
   showSprite(E()); renderBox(E()); await sendOut(E());
   await say(`${E().t.name}은(는) ${act(E()).name}을(를) 내보냈다!`, 400);
   showSprite(P()); renderBox(P()); await sendOut(P());
@@ -560,6 +570,8 @@ async function startBattle(playerKey) {
 }
 async function endBattle(winner) {
   S.over = true; hideMenu();
+  await talk(foe(winner), line(foe(winner), 'lose'), 2000);
+  await talk(winner, line(winner, 'win'), 2000);
   await say(`${winner.t.name}의 승리!`, 900);
   $('#vs').style.display = 'none'; $('#title').style.display = 'none';
   $('#result').style.display = 'flex'; $('#replayBtn').style.display = 'none';
