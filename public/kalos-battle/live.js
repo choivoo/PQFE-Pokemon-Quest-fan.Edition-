@@ -3,7 +3,7 @@ const G = window.GAME;
 const $ = s => document.querySelector(s);
 window.SPEED = 1; let PAUSED = false;
 // 0.5초 단위 영상 분석으로 잰 구간별 원본 길이 ÷ 재현 길이 (구간 시작 시각 → 보정 배속)
-const SEG = {0:3.0,29:2.5,50.5:1.97,74:1.58,93:2.0,134:3.5,153:1.11,183:3.4,208:3.2,223:1.9,305:1}; let CATCH = 1; const SP = () => window.SPEED * CATCH;
+const SEG = {0:4.4,29:3.4,50.5:2.17,75.5:2.02,94:3.4,130:1.75,163:2.41,183:4.5,209.5:4.5,225:2.55,307:1}; let CATCH = 1; const SP = () => window.SPEED * CATCH;
 const rnd = Math.random;
 const wait = ms => new Promise(r => {
   let left = ms, last = performance.now();
@@ -152,12 +152,26 @@ function setSprite(m) { loadImg(m.img, sprites(m), sizeImg); }
 const head = m => ({ x:m.x, y:m.y - m.hover - 34 });     // 몸 중심 (이펙트 기준점)
 const foeOf = m => mons[1 - m.side];
 
+// 영상 0.5초 단위 분석에서 뽑은 구간별 움직임 성격 (경기 시계 기준)
+//  · 대부분 상대와 150~300px 간격을 두고 필드 전체를 돌며 자리를 서로 바꾼다 (진영 고정 X)
+//  · 불화살빈나 vs 켄호로우(94~130s)는 경기장 끝까지 크게 날아다니는 공중전
+//  · 지우개굴닌자 vs 메가리자몽X(225s~)는 근접 난타전: 붙었다 떨어졌다를 빠르게 반복
+const STYLE = [
+  { t0:0,   d0:150, d1:300, v0:70,  v1:130 },
+  { t0:94,  d0:220, d1:520, v0:150, v1:240 },
+  { t0:130, d0:140, d1:300, v0:70,  v1:140 },
+  { t0:225, d0:60,  d1:200, v0:120, v1:220 },
+];
+function inField(x, y) { const dx = (x - F.cx) / (F.rx - 70), dy = (y - F.cy) / (F.ry - 50), r = Math.hypot(dx, dy); return r <= 1 ? [x, y] : [F.cx + (x - F.cx) / r, F.cy + (y - F.cy) / r]; }
 function newTarget(m) {
-  const h = HOME[m.side], o = foeOf(m);
-  let x = h.x0 + rnd() * (h.x1 - h.x0), y = h.y0 + rnd() * (h.y1 - h.y0);
-  if (o && o.alive && rnd() < .35) { x = o.x + (m.side ? 1 : -1) * (150 + rnd() * 120); y = o.y + (rnd() - .5) * 140; }   // 상대를 견제하며 원을 그리듯 이동
-  m.tx = Math.max(220, Math.min(980, x)); m.ty = Math.max(240, Math.min(585, y));
-  m.retarget = 1 + rnd() * 1.6; m.spd = 60 + rnd() * 70;
+  const st = STYLE.filter(s => clock >= s.t0).pop(), o = foeOf(m);
+  let x, y;
+  if (o && o.alive) {
+    const cur = Math.atan2(m.y - o.y, m.x - o.x), a = cur + (rnd() - .5) * 2.4, d = st.d0 + rnd() * (st.d1 - st.d0);
+    x = o.x + Math.cos(a) * d; y = o.y + Math.sin(a) * d * .7;
+  } else { x = F.cx + (rnd() - .5) * F.rx; y = F.cy + (rnd() - .5) * F.ry; }
+  [m.tx, m.ty] = inField(x, y);
+  m.retarget = .6 + rnd() * 1.2; m.spd = st.v0 + rnd() * (st.v1 - st.v0);
 }
 let lastT = performance.now(), clock = 0;
 function frame(now) {

@@ -102,7 +102,7 @@ T('faint', { side:1 });
 T('talk', { side:1, text:'...돌아와라, 포푸니라.' });
 
 /* 루차불 VS 절각참 */
-T('at', { at:74 });
+T('at', { at:75.5 });
 T('out', { side:1, key:'bisharp' });
 A('flyingpress', 936);
 L('focusblast', null, 'miss');
@@ -122,7 +122,7 @@ T('faint', { side:0 });
 T('talk', { side:0, text:'루차불, 최고로 멋있었어!' });
 
 /* 파이어로 VS 켄호로우 */
-T('at', { at:93 });
+T('at', { at:94 });
 T('back', { side:1 }); T('out', { side:1, key:'unfezant' }); T('out', { side:0, key:'talonflame' });
 T('talk', { side:0, text:'파이어로, 하늘은 우리 거야!' });
 T('talk', { side:1, text:'켄호로우, 공중전이다. 밀리지 마라.' });
@@ -160,7 +160,7 @@ T('faint', { side:0 }); T('faint', { side:1 });
 T('say', { text:'양쪽 모두 전투불능!' });
 
 /* ───────── 2. 풀 필드 ───────── */
-T('at', { at:134 });
+T('at', { at:130 });
 T('field', { f:'grass', text:'FIELD CHANGE!  ASH 3 - 3 ALAIN' });
 T('out', { side:1, key:'metagross' }); T('out', { side:0, key:'pikachu' });
 T('talk', { side:0, text:'피카츄, 아직 할 수 있지? 한 번 더 부탁해!' });
@@ -191,7 +191,7 @@ T('faint', { side:1 });
 T('talk', { side:1, text:'메타그로스까지...! 이 피카츄, 대체...' });
 
 /* 피카츄 VS 리자몽 */
-T('at', { at:153 });
+T('at', { at:163 });
 T('out', { side:1, key:'charizard' });
 T('talk', { side:1, text:'나와라, 리자몽. 너의 힘을 보여줘라.' });
 A('electroball', 1122, 'se');
@@ -246,7 +246,7 @@ T('faint', { side:0 });
 T('talk', { side:0, text:'미끄래곤... 정말 잘 버텨줬어.' });
 
 /* 개굴닌자 VS 절각참 */
-T('at', { at:208 });
+T('at', { at:209.5 });
 T('out', { side:0, key:'greninja' });
 T('talk', { side:0, text:'개굴닌자, 마지막까지 함께 가자!' });
 A('doubleteam', null, '!개굴닌자의 회피율이 올랐다!');
@@ -267,7 +267,7 @@ T('faint', { side:1 });
 T('talk', { side:1, text:'결국 남은 건 리자몽 하나인가... 좋다. 이걸로 결판을 내자.', ms:2400 });
 
 /* ───────── 3. 최종전: 개굴닌자 VS 리자몽 ───────── */
-T('at', { at:223 });
+T('at', { at:225 });
 T('out', { side:1, key:'charizard' });
 A('watershuriken', 752, 'se');
 L('thunderpunch', null, 'miss');
@@ -335,7 +335,7 @@ T('cutin', { side:1, text:'블래스트번!!' });
 L('blastburn', null, ':메가리자몽X의 블래스트번!', 'nohit');
 X('watershuriken', 'blastburn', 104, 0, '!물수리검이 블래스트번을 꿰뚫었다!');
 T('say', { text:'K.O.!' });
-T('at', { at:305 });
+T('at', { at:307 });
 T('faint', { side:1 });
 T('end');
 
