@@ -1247,8 +1247,8 @@ function drawDrone(pitch,yaw,t){ // 필드와 동일한 원근 투영으로 그�
  let g=c.createLinearGradient(0,Math.min(hz,540)-460,0,Math.min(hz,540));g.addColorStop(0,'#1d4fa8');g.addColorStop(.65,'#6fb8ef');g.addColorStop(1,'#e4f4ff');c.fillStyle=g;c.fillRect(0,0,W,H)
  c.fillStyle='#ffffffcc';for(let k=0;k<7;k++){const x=((k*211-V.yaw*9*.3+t*6)%1300+1300)%1300-170,y=hz-140-k*37%150;c.beginPath();c.ellipse(x,y,70,16,0,0,7);c.ellipse(x+40,y-8,46,14,0,0,7);c.fill()}
  if(hz<H){g=c.createLinearGradient(0,hz,0,H);g.addColorStop(0,'#9aa0aa');g.addColorStop(1,'#565a63');c.fillStyle=g;c.fillRect(0,Math.max(0,hz),W,H)}
- const CX=600,CY=380,RX=650,RY=440,N=80,T=20,q=[]
- const pt=(a,k)=>{const s=1+k*.11;return [CX+Math.cos(a)*RX*s,CY+Math.sin(a)*RY*s,k===T?k*52+120:k*52]}
+ const CX=600,CY=380,RX=650,RY=440,N=48,T=12,q=[]
+ const pt=(a,k)=>{const s=1+k*.18;return [CX+Math.cos(a)*RX*s,CY+Math.sin(a)*RY*s,k===T?k*86+120:k*86]}
  for(let i=0;i<N;i++){const a0=i/N*Math.PI*2,a1=(i+1)/N*Math.PI*2
   for(let k=0;k<T;k++){const A=[pt(a0,k),pt(a1,k),pt(a1,k+1),pt(a0,k+1)].map(v=>P(...v));if(A.some(v=>v[2]>D*.9)||A.every(v=>v[0]<-32)||A.every(v=>v[0]>992)||A.every(v=>v[1]<-64)||A.every(v=>v[1]>570))continue
    q.push([A,(A[0][2]+A[2][2])/2,k,i])}}
@@ -1955,7 +1955,7 @@ async function start() {
   document.querySelectorAll('.mon,.ftext').forEach(e => e.remove());
   team[0] = G.trainers.ash.team.map(k => makeMon(0, k)); team[1] = G.trainers.alain.team.map(k => makeMon(1, k));
   mons[0] = mons[1] = null; renderHud(0); renderHud(1);
-  filmTicks=baseSteps=0;shotNow=null;window.SPEED=1;$("#bSpeed").textContent="x1";if(window.NOFILL===undefined)window.NOFILL=1;window.SYNC=[];frozen=false;drawField("rock");$("#wx").className="";RIDE=false;window.FINCAM=null;EP=0;comIdx=0;window.CINE=false;window.CUTS_ON=false;clock=0;chapter=0;beat=-1;sequence=0;shot=sideline=bondGesture=null;CATCH=1;RUNNING=true;cam.tz=cam.z=.8;cam.focus=null;debt=0;
+  filmTicks=baseSteps=0;shotNow=null;window.SPEED=window.BASE_SPEED||1.4;$("#bSpeed").textContent="x1";if(window.NOFILL===undefined)window.NOFILL=1;window.SYNC=[];frozen=false;drawField("rock");$("#wx").className="";RIDE=false;window.FINCAM=null;EP=0;comIdx=0;window.CINE=false;window.CUTS_ON=false;clock=0;chapter=0;beat=-1;sequence=0;shot=sideline=bondGesture=null;CATCH=1;RUNNING=true;cam.tz=cam.z=.8;cam.focus=null;debt=0;
   await prologue()
   cam.tz=1.25;await Promise.all([sendOut(0,"pikachu"),sendOut(1,"tyranitar")]);tag(1,"SAND STREAM!");cam.tz=1.2;banner("FIGHT!",1500);
   window.__T={loop:clock};{
@@ -1974,7 +1974,9 @@ async function start() {
   await finale()
 }
 drawField('rock'); setupTrainers();
-$('#bStart').onclick = start; $('#again').onclick = start;
+function goFull(){const e=document.documentElement;try{if(!document.fullscreenElement){(e.requestFullscreen||e.webkitRequestFullscreen||function(){}).call(e,{navigationUI:'hide'})?.catch?.(()=>{})}}catch(_){}try{screen.orientation?.lock?.('landscape')?.catch?.(()=>{})}catch(_){}}
+addEventListener('pointerdown',goFull,{once:true});addEventListener('keydown',goFull,{once:true})
+$('#bStart').onclick = ()=>{goFull();start()}; $('#again').onclick = start;
 $('#bPause').onclick = () => { PAUSED = !PAUSED;audioState(PAUSED);freezeImages(PAUSED);for(const a of document.getAnimations?.()||[])PAUSED?a.pause():a.play(); $('#bPause').textContent = PAUSED ? '▶' : '❚❚'; };
 $('#bSpeed').onclick = () => { window.SPEED = window.SPEED >= 4 ? 1 : window.SPEED * 2;for(const a of document.getAnimations?.()||[])a.playbackRate=SPEED; $('#bSpeed').textContent = 'x' + window.SPEED; };
 /* 스프라이트 미리 불러오기 (등장할 때 늦게 뜨지 않도록) */
